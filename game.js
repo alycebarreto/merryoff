@@ -108,7 +108,7 @@
     }),
     { id:'tree', kind:'tree', title:'A árvore do OFF' },
     { id:'archive', kind:'archive', title:'Arquivo Confidencial' },
-    { id:'predictions', kind:'predictions', title:'Previsões para 2027' },
+    { id:'predictions', kind:'predictions', title:'Previsões anônimas para 2027' },
     { id:'score', kind:'score', title:'Placar final' },
   ];
   function prepare(s, deck) {

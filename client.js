@@ -94,7 +94,7 @@
       { page:'awards', action:'vote', title:'Votar no OFF Awards', copy:'Escolha quem combina com cada categoria aberta.', done:snapshot.categories.every(c => c.revealed || mine.ballots[c.id]) },
       { page:'identidade', action:'identity', title:'Identidade secreta', copy:'Escreva duas verdades e uma mentira e marque a falsa.', done:!!mine.identity },
       { page:'correio', action:'mailAll', title:'Correio Secreto', copy:`Mande um recado anônimo pra cada uma das outras ${snapshot.players.length-1} pessoas.`, done:mine.mailSent.length === snapshot.players.length-1 },
-      { page:'previsoes', action:'prediction', title:'Previsões para 2027', copy:'Escreva uma previsão pro próximo ano do OFF.', done:!!mine.prediction },
+      { page:'previsoes', action:'prediction', title:'Previsões para 2027', copy:'Escreva uma previsão para o próximo ano do OFF. Ela será anônima e aparecerá no encerramento.', done:!!mine.prediction },
     ];
   }
   function preparation() {
@@ -173,8 +173,8 @@
   function predictions() {
     const own = state.mine.predictionPublished ? `<p>${e(state.mine.prediction)}</p><p class="muted">Previsão liberada pela organização.</p>`
       : form('prediction',area('text','Minha previsão',state.mine.prediction,300),state.mine.prediction ? 'Atualizar previsão' : 'Guardar previsão');
-    return heading('Previsões para 2027','Cada pessoa precisa mandar uma previsão. A organização libera depois.')+cards(
-      panel('O que vai acontecer no OFF?',own)+panel('Previsões reveladas',notes(state.predictions)));
+    return heading('Previsões para 2027','Cada pessoa precisa mandar uma previsão. Ela será revelada anonimamente no final da apresentação.')+cards(
+      panel('O que vai acontecer no OFF?',own)+panel('Previsões anônimas reveladas',notes(state.predictions)));
   }
   const treePage = () => heading('Árvore Secreta')+panel('A árvore do OFF',state.tree.length ? tree(true)+`<p>${state.tree.map(p => e(p.name)).join(' · ')}</p>` : `<p>As bolas aparecem conforme os donos forem revelados.</p>${link('identidade','Preparar minha bola')}`);
   function score() {
@@ -205,7 +205,8 @@
     const bulk = kind === 'mail' && pending ? button(`Liberar todos os recados (${pending})`,'publishMail','','primary') : '';
     const list = items.length ? `<ul class="notes">${items.map(item => `<li>${item.to ? `<small>Recado para ${e(person(item.to)?.name)}</small>` : ''}<p>${e(item.text)}</p>${item.published ? '<small>Liberado</small>' : button('Liberar','publish',item.id,'small')}</li>`).join('')}</ul>`
       : '<p class="muted">Aguardando os envios do grupo.</p>';
-    return panel(title,bulk+list);
+    const anonymity = kind === 'prediction' ? '<p class="muted">As previsões aparecem sem identificar quem enviou, inclusive para a organização.</p>' : '';
+    return panel(title,anonymity+bulk+list);
   }
   function revelation(r) {
     const result = r.result;
@@ -242,7 +243,7 @@
     if (r.kind === 'intro') return `<p>Quem recebeu cada missão?</p>${host && state.phase === 'prep' ? button('Começar a noite','start','','primary') : ''}`;
     if (r.kind === 'tree') return state.tree.length ? tree(true) : '<p>As bolas reveladas aparecem aqui.</p>';
     if (r.kind === 'archive') return cards(memories());
-    if (r.kind === 'predictions') return notes(state.predictions);
+    if (r.kind === 'predictions') return `<p class="prompt">Previsões anônimas do OFF, sem identificar quem enviou.</p>${notes(state.predictions,'A organização ainda não liberou as previsões.')}`;
     if (r.kind === 'score') return host && state.phase === 'live' ? button('Encerrar e abrir revisão','finish','','primary') : '';
     const identityRound = r.kind === 'identity';
     const choiceList = identityRound
@@ -287,7 +288,7 @@
     }).join('');
     const treeReview = state.tree.length ? panel('A árvore do OFF',tree(true)) : '';
     return heading('Rever a noite','As brincadeiras e os resultados que foram revelados no telão.')+`<div class="review-sections">${rounds}${treeReview}${cards(
-      panel('Placar final',score())+panel('Previsões para 2027',notes(state.predictions))+memories())}</div>`;
+      panel('Placar final',score())+panel('Previsões anônimas para 2027',notes(state.predictions))+memories())}</div>`;
   }
   const pages = { inicio:home, entrar:enter, preparacao:preparation, bola:ball, missao:mission, identidade:identity, awards, arquivo:archive, correio:mail, previsoes:predictions, revisao:review,
     arvore:treePage, placar:() => heading('Placar')+panel('Pontos da noite',score()), organizacao:organizer, apresentacao:() => stage(true), aovivo:() => stage(false) };
