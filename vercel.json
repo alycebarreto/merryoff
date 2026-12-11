@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm ci",
   "buildCommand": "node build.mjs --vercel",
   "outputDirectory": "dist",
   "rewrites": [{ "source": "/api", "destination": "/api/festival" }],

@@ -2,16 +2,16 @@
   'use strict';
   const players = [
     ['alyce', 'Alyce', 'Estrela do Natal', '🌟', '#f6d17a'],
-    ['jessica', 'Jessica', 'Fada dos Presentes', '🎁', '#e598ae'],
-    ['tereza', 'Tereza', 'Guardiã da Neve', '❄️', '#a3cdef'],
-    ['lorena', 'Lorena', 'Duende do Azevinho', '🍃', '#9ac8a6'],
-    ['victor', 'Victor Hugo', 'Rena do Trenó', '🦌', '#dfa87d'],
-    ['gleyciane', 'Gleyciane', 'Rainha dos Biscoitos', '🍪', '#f3b791'],
     ['barbara', 'Bárbara', 'Noel dos Laços', '🎀', '#ef9f9e'],
-    ['vivian', 'Vivian', 'Sino da Meia-Noite', '🔔', '#c1a8e7'],
     ['duda', 'Duda', 'Duende do Chocolate', '☕', '#db9b83'],
+    ['gleyciane', 'Gleyciane', 'Rainha dos Biscoitos', '🍪', '#f3b791'],
+    ['jessica', 'Jessica', 'Fada dos Presentes', '🎁', '#e598ae'],
+    ['lorena', 'Lorena', 'Duende do Azevinho', '🍃', '#9ac8a6'],
+    ['tereza', 'Tereza', 'Guardiã da Neve', '❄️', '#a3cdef'],
+    ['victor', 'Victor Hugo', 'Rena do Trenó', '🦌', '#dfa87d'],
+    ['vivian', 'Vivian', 'Sino da Meia-Noite', '🔔', '#c1a8e7'],
   ].map(([id, name, title, icon, color]) => ({ id, name, title, icon, color }));
-  const missions = [
+  const legacyMissions = [
     ['A ata do caos', 'Faça alguém resumir uma conversa da festa como se estivesse escrevendo uma ata.'],
     ['O novo bordão', 'Diga “isso vai pro arquivo do OFF” até alguém repetir a frase espontaneamente.'],
     ['Comitê do Amigo Doce', 'Faça duas pessoas defenderem doces diferentes como o melhor presente da noite.'],
@@ -25,9 +25,11 @@
     ['A legenda perfeita', 'Consiga três sugestões para a legenda da primeira foto oficial da festa.'],
     ['O nome oficial', 'Faça o grupo escolher um nome para esta noite como se fosse um episódio de série.'],
   ];
+  const removedMissionSlots = new Set([0,2,6]);
+  const missions = legacyMissions.map((mission,index) => removedMissionSlots.has(index) ? null : mission);
   const previousAwards = ['Pérola do Ano', 'Melhor Plot Twist', 'Áudio que Virava Podcast', 'GPS do Rolê', 'Patrimônio do OFF', 'Sumiu e Voltou com Novidades']
     .map((title,i) => ({ id:'a'+i, title, description:'' }));
-  const currentVersion = 4;
+  const currentVersion = 7;
   const awardCatalog = [
     ['central-inteligencia', 'Central de Inteligência', 'Sempre sabe de todas as fofocas.'],
     ['sumida', 'Sumida do Ano', 'Desaparece e volta como se nada tivesse acontecido.'],
@@ -69,8 +71,8 @@
   const categoriesFor = s => awardVersions[s.version-1] ?? awardVersions.at(-1);
   const member = id => players.find(p => p.id === id);
   const token = () => Array.from(global.crypto.getRandomValues(new Uint8Array(18)), n => n.toString(16).padStart(2, '0')).join('');
-  const missionRelease = Date.parse('2026-12-22T00:00:00-03:00');
-  const create = () => ({ version:currentVersion, pin: '', codes: {}, sessions: {}, phase: 'prep', cursor: 0,
+  const missionRelease = Date.parse('2026-12-22T22:00:00-03:00');
+  const create = () => ({ version:currentVersion, pin: '', codes: {}, sessions: {}, phase: 'prep', cursor: 0, predictionIndex:0,
     assignments: {}, identities: {}, balls: {}, ballots: {}, sweet: {}, joined: {}, notes: [], archive: [], guesses: {}, results: {} });
   const fail = message => { throw new Error(message); };
   const clean = (value, limit, label) => {
@@ -95,23 +97,60 @@
     ...correctGuessers(s,round,answer),
     ...(Array.isArray(spoken) ? spoken.filter(id => member(id) && eligible(round,answer,id)) : []),
   ])];
-  const rounds = s => [
-    { id:'intro', kind:'intro', title:'Merry OFF Christmas' },
-    ...Object.entries(s.assignments).map(([owner, i]) => ({ id:'m'+i, kind:'mission', title:missions[i][0], text:missions[i][1], owner })),
-    ...Object.entries(s.identities).map(([owner,q]) => ({ id:'q'+q.key, kind:'identity', title:'Qual é a mentira?', choices:q.facts, answer:q.lie, owner })),
-    ...s.archive.filter(a => a.kind === 'quote').map(a => ({ ...a, kind:'quote', title:'Quem Mandou Isso?' })),
-    ...categoriesFor(s).map(({ id,title,description }) => ({ id, kind:'award', title, text:description })),
-    ...Object.keys({ ...s.identities, ...s.balls }).flatMap(owner => {
+  const rounds = (s, includeGuides = true, includeWelcome = true, missionList = missions) => {
+    const slides = includeWelcome ? [{ id:'welcome', kind:'welcome', title:'Sejam bem-vindas à confra do OFF!' }] : [];
+    slides.push({ id:'intro', kind:'intro', title:'Quem recebeu cada missão?' });
+    const section = (id,title,text,steps,items) => {
+      if (!items.length) return;
+      if (includeGuides) slides.push({ id:'guide-'+id, kind:'guide', title:'Como funciona: '+title, text, steps });
+      slides.push(...items);
+    };
+    section('missions','Missões secretas','Cada pessoa recebeu uma missão discreta para cumprir durante a festa.',[
+      'Leia a missão e tente descobrir quem a recebeu antes da revelação.',
+      'Depois que Alyce revelar a pessoa, marque todas que acertaram em voz alta.',
+      'Alyce confirma se a missão foi cumprida; missão cumprida vale 100 pontos.',
+    ],Object.entries(s.assignments).flatMap(([owner,i]) => missionList[i] ? [{ id:'m'+i, kind:'mission', title:missionList[i][0], text:missionList[i][1], owner }] : []));
+    section('identities','Identidade secreta','Uma pessoa escreveu três afirmações: duas verdades e uma mentira.',[
+      'Leiam as três frases e decidam qual delas é mentira.',
+      'A revelação mostra a pessoa e a frase falsa.',
+      'Alyce marca todas as pessoas que acertaram em voz alta.',
+    ],Object.entries(s.identities).map(([owner,q]) => ({ id:'q'+q.key, kind:'identity', title:'Qual é a mentira?', choices:q.facts, answer:q.lie, owner })));
+    section('quotes','Quem Mandou Isso?','Uma frase do arquivo do OFF aparece sem o nome de quem enviou.',[
+      'Leiam a frase e tentem adivinhar quem mandou.',
+      'Alyce confere o gabarito e revela a autora ou o autor.',
+      'Depois, Alyce marca quem acertou; pode marcar mais de uma pessoa.',
+    ],s.archive.filter(a => a.kind === 'quote').map(a => ({ ...a, kind:'quote', title:'Quem Mandou Isso?' })));
+    section('awards','OFF Awards','As categorias já foram votadas durante a preparação.',[
+      'A categoria e a descrição aparecem no telão.',
+      'Alyce revela quem recebeu mais votos; se houver empate, aparecem todas as vencedoras.',
+      'Cada vencedora ganha 100 pontos quando a organização avança para o próximo slide.',
+    ],categoriesFor(s).map(({ id,title,description }) => ({ id, kind:'award', title, text:description })));
+    section('ornaments','Bolas de Natal','Cada bola foi personalizada com as respostas do questionário.',[
+      'Observem somente a cor e o símbolo da bola e tentem adivinhar de quem é.',
+      'Alyce revela a dona ou o dono e marca todas que acertaram.',
+      'Cada bola revelada vai para a árvore do OFF.',
+    ],Object.keys({ ...s.identities, ...s.balls }).flatMap(owner => {
       const ball = ballFor(s,owner);
-      return ball ? [{ id:'o'+ball.key, kind:'ornament', title:'De quem é essa bola?', text:ball.clue,
+      return ball ? [{ id:'o'+ball.key, kind:'ornament', title:'De quem é essa bola?',
         symbol:ball.symbol || '✶', ballColor:ball.color || '', owner }] : [];
-    }),
-    { id:'tree', kind:'tree', title:'A árvore do OFF' },
-    { id:'archive', kind:'archive', title:'Arquivo Confidencial' },
-    { id:'predictions', kind:'predictions', title:'Previsões anônimas para 2027' },
-    { id:'score', kind:'score', title:'Placar final' },
-  ];
+    }));
+    section('tree','A árvore do OFF','As bolas descobertas formam a árvore coletiva do grupo.',[
+      'Cada enfeite corresponde a uma pessoa do OFF.',
+      'A árvore se completa conforme as bolas são reveladas.',
+    ],[{ id:'tree', kind:'tree', title:'A árvore do OFF' }]);
+    section('predictions','Previsões para 2027','As previsões foram enviadas antes da festa e são anônimas.',[
+      'Alyce revela uma previsão por vez no encerramento da apresentação.',
+      'O sistema não mostra quem escreveu cada previsão.',
+    ],[{ id:'predictions', kind:'predictions', title:'Previsões anônimas para 2027' }]);
+    section('score','Placar final','Os pontos juntam missões cumpridas, palpites certos e prêmios do OFF Awards.',[
+      'Missão cumprida vale 100 pontos.',
+      'Acertos em respostas valem os pontos indicados na brincadeira.',
+      'Cada prêmio do OFF Awards vale 100 pontos para cada vencedora.',
+    ],[{ id:'score', kind:'score', title:'Placar final' }]);
+    return slides;
+  };
   function prepare(s, deck) {
+    s.predictionIndex = Number.isInteger(s.predictionIndex) ? Math.max(0,s.predictionIndex) : 0;
     const preparing = s.phase === 'prep';
     const originalVersion = s.version;
     const upgradeAwards = originalVersion < currentVersion && (preparing || originalVersion > 1);
@@ -121,16 +160,24 @@
     const existing = new Set(s.archive.filter(item => item.kind === 'quote').map(quoteKey));
     const additions = preparing ? deck.filter(quote => !ids.has(quote.id) && !existing.has(quoteKey(quote))) : [];
     if (!upgradeAwards && !additions.length) return s;
-    const previous = rounds(s);
+    const previous = rounds(s,originalVersion >= 5,originalVersion >= 6,originalVersion < 7 ? legacyMissions : missions);
     const current = previous[s.cursor];
+    if (originalVersion < 7) {
+      for (const [owner,index] of Object.entries(s.assignments)) if (!missions[index]) delete s.assignments[owner];
+    }
     if (upgradeAwards) s.version = currentVersion;
     s.archive.push(...additions.map(quote => ({ ...quote, kind:'quote' })));
     if (current) {
       const updated = rounds(s);
-      let index = updated.findIndex(round => round.id === current.id);
+      let index = preparing && current.id === 'intro' && s.cursor === 0
+        ? 0 : updated.findIndex(round => round.id === current.id);
       if (index < 0 && current.kind === 'award') {
         const comingUp = new Set(previous.slice(s.cursor+1).map(round => round.id));
         index = updated.findIndex(round => originalVersion === 1 ? round.kind === 'award' : comingUp.has(round.id));
+      }
+      if (index < 0 && current.kind === 'mission') {
+        const nextSurviving = previous.slice(s.cursor+1).find(round => updated.some(item => item.id === round.id));
+        index = nextSurviving ? updated.findIndex(round => round.id === nextSurviving.id) : 0;
       }
       s.cursor = Math.max(0,index);
     }
@@ -141,6 +188,7 @@
     for (const r of Object.values(s.results)) {
       if (r.complete) totals[r.answer] += 100;
       for (const id of r.correct || []) totals[id] += r.points;
+      if (r.pointsAwarded) for (const { id } of r.winners || []) totals[id] += 100;
     }
     return players.map(p => ({ ...p, points:totals[p.id] })).sort((a,b) => b.points-a.points || a.name.localeCompare(b.name,'pt-BR'));
   }
@@ -158,9 +206,12 @@
     const { owner, answer, ...round } = slide;
     const result = s.results[round.id] || null;
     const automatic = host && result && guessable(slide) ? correctGuessers(s,slide,result.answer) : null;
+    const allPredictions = s.notes.filter(n => n.kind === 'prediction' && n.published).map(n => n.text);
+    const predictionIndex = Math.min(s.predictionIndex || 0,allPredictions.length);
+    const predictionsVisible = (s.phase === 'live' && round.kind === 'predictions') || s.phase === 'done';
     return { ...base, index:s.cursor, total:slides.length, missionOpen,
       current:host || (s.phase !== 'prep' && (round.kind !== 'mission' || missionOpen)) ? { ...round, result,
-        ...(round.kind === 'identity' && result ? { revealedPerson:owner } : {}),
+        ...(round.kind === 'identity' ? { revealedPerson:owner } : {}),
         ...(automatic ? { manualCorrect:result.correct.filter(id => !automatic.includes(id)) } : {}),
         pick:s.guesses[round.id]?.[id], canGuess:owner !== id } : null,
       scores:s.phase !== 'prep' || host ? scores(s) : [],
@@ -171,9 +222,10 @@
         ballots:Object.fromEntries(categories.map(category => [category.id,s.ballots[category.id]?.[id] || ''])), sweet:!!s.sweet[id],
         mail:s.notes.filter(n => n.kind === 'mail' && n.to === id && n.published).map(n => n.text),
         mailSent:[...mailRecipients(s,id)], prediction:prediction?.text || '', predictionPublished:!!prediction?.published },
-      categories, memories:host || s.phase !== 'prep' ? s.archive.filter(a => a.kind === 'memory') : [],
+      categories,
       quoteCount:s.archive.filter(a => a.kind === 'quote').length,
-      predictions:s.notes.filter(n => n.kind === 'prediction' && n.published).map(n => n.text),
+      predictions:predictionsVisible ? allPredictions.slice(0,predictionIndex) : [],
+      predictionIndex, predictionTotal:allPredictions.length,
       review:s.phase === 'done' ? slides.flatMap(({ owner,answer,...item }) => {
         const revealed = s.results[item.id];
         return revealed && (item.kind !== 'mission' || missionOpen)
@@ -184,8 +236,20 @@
           const ball = ballFor(s,id);
           return ball ? [{ id, color:ball.color, hobby:ball.hobby, occupation:ball.occupation, love:ball.love, clue:ball.clue, extra:ball.extra }] : [];
         }),
-        readiness:players.map(p => ({ id:p.id, identity:!!s.identities[p.id], mission:Object.hasOwn(s.assignments,p.id),
-          joined:!!s.joined?.[p.id], ball:!!ballFor(s,p.id), mailSent:mailRecipients(s,p.id).size, prediction:!!predictionFor(s,p.id) })),
+        readiness:players.map(p => {
+          const mailSent = mailRecipients(s,p.id).size;
+          const openCategories = categories.filter(category => !category.revealed);
+          const pending = [
+            ...(!s.joined?.[p.id] ? ['Convite não acessado'] : []),
+            ...(!ballFor(s,p.id) ? ['Bola de Natal'] : []),
+            ...(openCategories.some(category => !s.ballots[category.id]?.[p.id]) ? ['Votação do OFF Awards'] : []),
+            ...(!s.identities[p.id] ? ['Identidade secreta'] : []),
+            ...(mailSent < players.length-1 ? [`Correio (${mailSent}/${players.length-1})`] : []),
+            ...(!predictionFor(s,p.id) ? ['Previsão para 2027'] : []),
+          ];
+          return { id:p.id, identity:!!s.identities[p.id], mission:!!missions[s.assignments[p.id]], joined:!!s.joined?.[p.id],
+            ball:!!ballFor(s,p.id), mailSent, prediction:!!predictionFor(s,p.id), pending };
+        }),
         slides:slides.map(({ id, title }) => ({ id, title })) } : null };
   }
   function act(s, session, input) {
@@ -225,7 +289,7 @@
       case 'assign': {
         hostOnly(); prep();
         if (Object.keys(s.assignments).length) fail('As missões já foram sorteadas.');
-        const available = missions.map((_,i) => i);
+        const available = missions.flatMap((mission,i) => mission ? [i] : []);
         for (const p of players) {
           const n = global.crypto.getRandomValues(new Uint32Array(1))[0] % available.length;
           s.assignments[p.id] = available.splice(n,1)[0];
@@ -301,12 +365,12 @@
         hostOnly(); prep();
         const text = clean(input.text,450,'O texto');
         if (input.kind === 'quote') s.archive.push({ id:token(), kind:'quote', text, answer:target(input.answer) });
-        else s.archive.push({ id:token(), kind:'memory', text, title:clean(input.title,80,'O título') });
+        else fail('Este tipo de registro não está disponível.');
         break;
       }
       case 'start':
         hostOnly(); prep();
-        s.phase = 'live'; s.cursor = 0;
+        s.phase = 'live'; s.cursor = rounds(s).findIndex(round => round.id === 'intro');
         break;
       case 'reopenPrep':
         hostOnly();
@@ -315,12 +379,26 @@
         break;
       case 'slide':
         hostOnly();
-        if (!Number.isInteger(input.index) || !rounds(s)[input.index]) fail('Slide inválido.');
+        const slideList = rounds(s);
+        if (!Number.isInteger(input.index) || !slideList[input.index]) fail('Slide inválido.');
+        if (input.index > s.cursor) {
+          for (const passed of slideList.slice(s.cursor,input.index)) {
+            const result = s.results[passed.id];
+            if (passed.kind === 'award' && result?.winners?.length) result.pointsAwarded = true;
+          }
+        }
         s.cursor = input.index;
         break;
+      case 'nextPrediction': {
+        hostOnly();
+        if (s.phase !== 'live' || current.kind !== 'predictions') fail('Abra as previsões na apresentação para revelar a próxima.');
+        const count = s.notes.filter(n => n.kind === 'prediction' && n.published).length;
+        s.predictionIndex = Math.min((s.predictionIndex || 0)+1,count);
+        break;
+      }
       case 'guess':
         if (s.phase !== 'live' || current.id !== input.id || s.results[current.id] || !guessable(current)) fail('A rodada está fechada.');
-        if (current.kind === 'mission' && Date.now() < missionRelease) fail('As missões abrem no dia 22.');
+        if (current.kind === 'mission' && Date.now() < missionRelease) fail('As missões abrem às 22h do dia 22.');
         if (current.owner === id) fail('Esta rodada é sua.');
         if (current.kind === 'identity' ? !['0','1','2'].includes(input.choice) : target(input.choice) === id) fail('Escolha uma opção válida.');
         (s.guesses[current.id] ??= {})[id] = input.choice;
@@ -348,6 +426,7 @@
         if (s.phase !== 'live' || current.id !== input.id || !result || !guessable(current)) fail('Revele a resposta desta rodada primeiro.');
         if (!Array.isArray(input.correct)) fail('Informe quem acertou em voz alta.');
         result.correct = correctPlayers(s,current,result.answer,input.correct);
+        if (current.kind === 'mission') result.complete = !!input.complete;
         break;
       }
       case 'finish':

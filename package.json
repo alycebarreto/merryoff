@@ -1,0 +1,15 @@
+{
+  "name": "merry-off-christmas-2026",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs --vercel",
+    "build:offline": "node build.mjs",
+    "build:preview": "node build.mjs --preview"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

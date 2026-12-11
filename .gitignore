@@ -1,4 +1,7 @@
 dados/
+.preview/
+node_modules/
+dist/
 dist/
 .vercel/
 .env*
