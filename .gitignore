@@ -1,0 +1,4 @@
+dados/
+dist/
+.vercel/
+.env*
