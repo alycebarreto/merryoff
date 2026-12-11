@@ -19,7 +19,7 @@ export function createGameApi({ read, update }, checkSetup = () => null) {
     let size = 0;
     for await (const chunk of request.body || []) {
       size += chunk.length;
-      if (size > 22000) return json({ error: 'O envio é grande demais.' }, 413);
+      if (size > 100000) return json({ error: 'O envio é grande demais.' }, 413);
       raw += decoder.decode(chunk, { stream: true });
     }
     raw += decoder.decode();
@@ -27,7 +27,8 @@ export function createGameApi({ read, update }, checkSetup = () => null) {
     try { input = JSON.parse(raw); }
     catch { return json({ error: 'O envio precisa ser JSON.' }, 400); }
     if (!input || typeof input.action !== 'string') return json({ error: 'Informe uma ação.' }, 400);
-    if (size > 12000 && input.action !== 'mailAll') return json({ error: 'O envio é grande demais.' }, 413);
+    if (size > 12000 && !['mailAll','adminBallImage'].includes(input.action)) return json({ error: 'O envio é grande demais.' }, 413);
+    if (input.action === 'adminBallImage' && size > 90000) return json({ error: 'A imagem precisa ser reduzida antes do envio.' }, 413);
 
     if (input.action === 'setup') {
       const denied = checkSetup(input.pin);

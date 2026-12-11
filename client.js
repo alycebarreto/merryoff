@@ -32,7 +32,7 @@
   const hidden = (name,value) => `<input type="hidden" name="${name}" value="${e(value)}">`;
   const form = (action,fields,text) => `<form data-form="${action}">${fields}${submit(text)}</form>`;
   const notes = (items,empty='Nada liberado por enquanto.') => items.length ? `<ul class="notes">${items.map(t => `<li>${e(t)}</li>`).join('')}</ul>` : `<p class="muted">${e(empty)}</p>`;
-  const receivedMail = items => notes(items,'Seus recados aparecem aqui quando a organização liberar.');
+  const receivedMail = (items,empty='Seus recados aparecem aqui quando a organização liberar.') => notes(items,empty);
   const mailProgress = () => `Você enviou ${state.mine.mailSent.length} de ${state.players.length-1} recados.`;
   const quoteCount = () => `${state.quoteCount} ${state.quoteCount === 1 ? 'frase no jogo' : 'frases no jogo'}`;
   const heading = (title,copy='') => `<header class="page-head"><h1>${title}</h1>${copy ? `<p>${copy}</p>` : ''}</header>`;
@@ -53,6 +53,31 @@
     return Object.hasOwn(ballColors,key) ? ballColors[key] : '#d3a962';
   };
   const bauble = (color,symbol='✶') => `<span class="clue-bauble" style="--ball:${ballPaint(color)}" aria-hidden="true">${e(symbol)}</span>`;
+  async function compactBallImage(file) {
+    if (file?.type !== 'image/png') throw new Error('Escolha uma imagem PNG.');
+    if (file.size > 15*1024*1024) throw new Error('A imagem original precisa ter menos de 15 MB.');
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d',{ alpha:true });
+    let edge = 720, quality = .82;
+    while (edge >= 300) {
+      const scale = Math.min(1,edge/Math.max(bitmap.width,bitmap.height));
+      canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+      context.clearRect(0,0,canvas.width,canvas.height);
+      context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      // Preserve the transparent alpha channel from the original PNG during WebP optimization.
+      const data = canvas.toDataURL('image/webp',quality);
+      if (data.length <= 76000 && /^data:image\/(?:webp|jpeg|png);base64,/.test(data)) {
+        bitmap.close();
+        return data;
+      }
+      if (quality > .52) quality -= .1;
+      else { edge = Math.floor(edge*.8); quality = .82; }
+    }
+    bitmap.close();
+    throw new Error('Não consegui reduzir essa imagem o suficiente. Tente uma versão menor.');
+  }
 
   function updateCountdown() {
     const root = document.getElementById('event-countdown');
@@ -69,6 +94,10 @@
     }
   }
 
+  function countdown() {
+    return `<div class="event-countdown" id="event-countdown" aria-label="Contagem regressiva até 22 de dezembro às 22 horas"><p class="countdown-title">A contagem para a nossa confra</p><div class="countdown-grid" aria-live="off"><span><strong data-time-unit>--</strong><small>dias</small></span><span><strong data-time-unit>--</strong><small>horas</small></span><span><strong data-time-unit>--</strong><small>min</small></span><span><strong data-time-unit>--</strong><small>seg</small></span></div><p class="countdown-message" data-countdown-message>22 de dezembro às 22h · horário de Fortaleza</p></div>`;
+  }
+
   function syncCountdown() {
     if (!document.getElementById('event-countdown')) { clearInterval(countdownTimer); countdownTimer = null; return; }
     if (countdownTimer === null) { updateCountdown(); countdownTimer = setInterval(updateCountdown,1000); }
@@ -79,7 +108,7 @@
     const ornaments = showRevealed ? state.tree : positions.map(() => null);
     return `<figure class="tree" aria-label="Árvore de Natal"><span class="tree-star">✦</span><div class="pine"></div><div class="trunk"></div>${ornaments.map((p,i) => {
       const [left,top] = positions[i];
-      return p ? `<span class="ornament" title="${e(p.name)}" style="left:${left}%;top:${top}%;--accent:${p.ballColor ? ballPaint(p.ballColor) : p.color}">${portrait(p,p.name)}</span>` : `<i class="light" style="left:${left}%;top:${top}%"></i>`;
+      return p ? `<span class="ornament ball-picture" title="${e(p.name)}" style="left:${left}%;top:${top}%;--accent:${p.ballColor ? ballPaint(p.ballColor) : p.color}">${p.image ? `<img class="tree-ball-image" src="${e(p.image)}" alt="Bola de Natal de ${e(p.name)}">` : bauble(p.ballColor,p.symbol)}</span>` : `<i class="light" style="left:${left}%;top:${top}%"></i>`;
     }).join('')}</figure>`;
   }
   function home() {
@@ -96,10 +125,13 @@
       <div class="cast-portrait" style="--accent:${p.color}">${portrait(p)}</div>
       <figcaption>${e(p.name)}</figcaption>
     </figure>`).join('');
+    const nightSummary = p && !state.you.host && state.phase === 'done'
+      ? `<section class="panel mail-profile-callout" role="status"><h2>Seus recadinhos estão liberados!</h2><p>Confira suas mensagens no Correio Secreto e reveja os resultados da noite.</p><div class="actions">${link('correio','Ver meus recadinhos','primary')}${link('revisao','Visão geral da noite')}</div></section>`
+      : '';
     return `<section class="hero"><div><span class="kicker">O Natal do OFF · 2026</span><h1>Merry <em>OFF</em><br>Christmas</h1><p>Uma noite de missões infiltradas, brindes e histórias que só o OFF entende.</p><div class="actions">${call}</div></div>
-      <section class="cast"><h2>O elenco do OFF</h2><div class="cast-list">${cast}</div></section></section>
+      <section class="cast"><h2>O elenco do OFF</h2><div class="cast-list">${cast}</div></section></section>${countdown()}
       ${p && (state.you.host || state.phase === 'done') ? `<div class="profile-strip">${avatar(p)}<div><strong>${e(p.name)}</strong><p>${e(p.title)}</p></div></div>
-      ${cards(menus.map(([page,icon,label]) => `<a class="tile" href="#${page}"><span class="tile-icon">${icon}</span><strong>${label}</strong></a>`).join(''))}` : ''}`;
+      ${nightSummary}${cards(menus.map(([page,icon,label]) => `<a class="tile" href="#${page}"><span class="tile-icon">${icon}</span><strong>${label}</strong></a>`).join(''))}` : ''}`;
   }
   function enter() {
     const mode = offline ? 'Os dados desta festa ficam neste navegador. Troque de perfil para jogar no mesmo computador.' : 'Use o código pessoal que você recebeu da organização.';
@@ -112,7 +144,7 @@
     const mine = snapshot.mine;
     return [
       { page:'bola', action:'ball', title:'Montar minha bola', copy:'Responda sobre sua cor, seu hobby e o que tem a sua cara.', done:!!mine.ball },
-      { page:'awards', action:'vote', title:'Votar no OFF Awards', copy:'Escolha quem combina com cada categoria aberta.', done:snapshot.categories.every(c => c.revealed || mine.ballots[c.id]) },
+      { page:'awards', action:'voteAll', title:'Votar no OFF Awards', copy:'Escolha uma pessoa em cada categoria e salve todos os votos de uma vez.', done:snapshot.categories.every(c => c.revealed || mine.ballots[c.id]) },
       { page:'identidade', action:'identity', title:'Identidade secreta', copy:'Escreva duas verdades e uma mentira e marque a falsa.', done:!!mine.identity },
       { page:'correio', action:'mailAll', title:'Correio Secreto', copy:`Mande um recado anônimo pra cada uma das outras ${snapshot.players.length-1} pessoas.`, done:mine.mailSent.length === snapshot.players.length-1 },
       { page:'previsoes', action:'prediction', title:'Previsões para 2027', copy:'Escreva uma previsão para o próximo ano do OFF. Ela será anônima e aparecerá no encerramento.', done:!!mine.prediction },
@@ -122,7 +154,7 @@
     const steps = preparationSteps(state);
     const next = steps.find(step => !step.done);
     const done = steps.filter(step => step.done).length;
-    return heading('Antes do dia 22','Faça as cinco etapas pra deixar tudo pronto pra festa.')+`<section class="prep-overview">
+    return heading('Antes do dia 22','Faça as cinco etapas pra deixar tudo pronto pra festa.')+countdown()+`<section class="prep-overview">
       <div class="prep-start"><p class="prep-progress">${done} de ${steps.length} etapas concluídas</p>
       ${next ? link(next.page,done ? 'Continuar questionário' : 'Iniciar questionário','primary') : '<p class="prep-signoff">Nos vemos dia 22 com os resultados! 🎄</p>'}</div>
       <ol class="prep-steps">${steps.map(step => `<li class="panel${step.done ? ' prep-done' : ''}${step === next ? ' prep-next' : ''}">
@@ -169,23 +201,31 @@
     const voting = state.phase === 'prep';
     const open = state.categories.filter(category => !category.revealed);
     const voted = open.filter(category => state.mine.ballots[category.id]).length;
-    const progress = `Você votou em ${voted} de ${open.length} categorias abertas. Os resultados saem na apresentação.`;
-    return heading('OFF Awards',voting ? progress : 'Votação encerrada.')+
+    const progress = `Você votou em ${voted} de ${open.length} categorias. Escolha em todas e salve de uma vez; os resultados saem na apresentação.`;
+    if (voting && open.length) {
+      const ballot = open.map(({ id,title,description }) => {
+        const notes = description ? `<p>${e(description)}</p>` : '';
+        return panel(e(title),notes+select('vote-'+id,'Meu voto',people(state.mine.ballots[id])));
+      }).join('');
+      const closed = state.categories.filter(category => category.revealed).map(category => panel(e(category.title),'<p>Resultado já revelado.</p>')).join('');
+      return heading('OFF Awards',progress)+`<form data-form="voteAll" class="awards-ballot">${cards(ballot)}<div class="awards-save">${submit('Salvar todos os votos')}</div></form>`+(closed ? cards(closed) : '');
+    }
+    return heading('OFF Awards',voting ? 'Não há categorias abertas para votar.' : 'Votação encerrada.')+
       cards(state.categories.map(({ id,title,description,revealed }) => {
         const cast = state.mine.ballots[id];
         const notes = description ? `<p>${e(description)}</p>` : '';
-        return panel(e(title),notes+(voting && !revealed
-          ? form('vote',hidden('id',id)+select('choice','Meu voto',people(cast)),cast ? 'Atualizar voto' : 'Votar')
-          : `<p>${revealed ? 'Resultado já revelado.' : cast ? 'Voto registrado.' : 'Categoria sem voto.'}</p>`));
+        return panel(e(title),notes+`<p>${revealed ? 'Resultado já revelado.' : cast ? 'Voto registrado.' : 'Categoria sem voto.'}</p>`);
       }).join(''));
   }
   function mail() {
     const pending = state.players.filter(p => p.id !== state.you.id && !state.mine.mailSent.includes(p.id));
+    const released = state.mailReleased;
     const instructions = pending.length ? form('mailAll',pending.map(p => area('recado-'+p.id,`Recado para ${e(p.name)}`)).join(''),'Enviar recados')
-      : '<p>Você já enviou um recado pra todo mundo. A organização vai liberar a entrega.</p>';
-    return heading('Correio Secreto','Escreva um recado obrigatório para cada uma das outras pessoas. A organização decide quando os recados chegam, sempre de forma anônima.')+cards(
+      : released ? '<p>Seus envios foram concluídos. Os recadinhos já estão liberados para todas.</p>'
+      : '<p>Você já enviou um recado pra todo mundo. A organização vai liberar a entrega no encerramento.</p>';
+    return heading('Correio Secreto',released ? 'A apresentação terminou. Seus recadinhos estão liberados!' : 'Escreva um recado obrigatório para cada uma das outras pessoas. A organização libera a entrega no encerramento da apresentação, sempre de forma anônima.')+cards(
       panel('Meus envios',`<p>${mailProgress()}</p>${instructions}`)+
-      panel('Meus recados',`<div id="received-mail" aria-live="polite">${receivedMail(state.mine.mail)}</div>`));
+      panel(released ? 'Recadinhos recebidos' : 'Meus recados',`<div id="received-mail" aria-live="polite">${receivedMail(state.mine.mail,released ? 'Você ainda não recebeu recadinhos.' : 'Seus recados aparecem aqui quando a organização liberar.')}</div>`));
   }
   function predictions() {
     const own = state.mine.predictionPublished ? `<p>${e(state.mine.prediction)}</p><p class="muted">Previsão liberada pela organização.</p>`
@@ -215,8 +255,8 @@
       : '<p>Todas responderam às etapas de preparação. 🎄</p>');
     return heading('Organização','Alyce · Merry OFF Christmas 2026')+
       `<div class="actions toolbar">${link('apresentacao','Modo apresentação','primary')}${state.phase === 'live' ? button('Voltar à preparação','reopenPrep') : ''}${state.phase === 'prep' ? link('preparacao','Ver passo a passo dos convidados') : ''}${state.phase === 'prep' && !admin.readiness.some(p => p.mission) ? button('Sortear as 9 missões','assign') : ''}</div>`+cards(
-      pendingPanel+panel('Convites individuais',`<ul class="invite-list">${admin.readiness.map(p => `<li>${avatar(person(p.id),'mini')}<div><strong>${e(person(p.id).name)}</strong><small>${p.joined ? 'Entrou' : 'Aguardando entrada'} · ${p.ball ? 'Bola pronta' : 'Bola pendente'}</small><small>${p.identity ? 'Identidade pronta' : 'Identidade pendente'} · ${p.mailSent}/${state.players.length-1} recados · ${p.prediction ? 'Previsão enviada' : 'Previsão pendente'}</small></div><code>${e(admin.codes[p.id])}</code>${button('Copiar','copy',admin.codes[p.id],'small')}</li>`).join('')}</ul>`)+
-      ballResponses()+releasePanel('mail','Liberar recados')+releasePanel('prediction','Liberar previsões')+
+      pendingPanel+panel('Convites individuais',`${admin.canResetResponses ? '<p class="muted">“Resetar respostas” apaga as respostas e envios da pessoa. A arte da bola, a missão e os recados recebidos ficam.</p>' : '<p class="muted">O reset fica disponível na preparação, antes de qualquer revelação.</p>'}<ul class="invite-list">${admin.readiness.map(p => `<li>${avatar(person(p.id),'mini')}<div><strong>${e(person(p.id).name)}</strong><small>${p.joined ? 'Entrou' : 'Aguardando entrada'} · ${p.ball ? 'Bola pronta' : 'Bola pendente'}</small><small>${p.identity ? 'Identidade pronta' : 'Identidade pendente'} · ${p.mailSent}/${state.players.length-1} recados · ${p.prediction ? 'Previsão enviada' : 'Previsão pendente'}</small><small>${p.awardVoteTotal ? `OFF Awards ${p.awardVotes}/${p.awardVoteTotal} votos` : 'Votação do OFF Awards encerrada'}</small>${admin.canResetResponses ? button('Resetar respostas','adminResetParticipant',p.id,'small') : '<button type="button" class="button small" disabled title="Disponível na preparação antes de qualquer revelação">Resetar respostas</button>'}</div><code>${e(admin.codes[p.id])}</code>${button('Copiar','copy',admin.codes[p.id],'small')}</li>`).join('')}</ul>`)+
+      ballResponses()+ballImageEditor()+releasePanel('mail','Liberar recados')+releasePanel('prediction','Liberar previsões')+
       (state.phase === 'prep' ? panel('Quem Mandou Isso?',`<p>${quoteCount()}.</p>`+form('archive',hidden('kind','quote')+area('text','Nova frase','','450')+select('answer','Quem mandou?',people()),'Guardar frase')) : ''));
   }
   function ballResponses() {
@@ -225,9 +265,19 @@
       const fields = [['Cor favorita',ball.color],['Hobby',ball.hobby],['Profissão ou estudo',ball.occupation],
         ['O que ama',ball.love],['Mania ou bordão',ball.clue],['Detalhe pedido',ball.extra]].filter(([,value]) => value);
       const text = [`Nome — ${name}`,...fields.map(([label,value]) => `${label} — ${value}`)].join('\n');
-      return `<details><summary>${e(name)}</summary><dl class="ball-responses">${fields.map(([label,value]) => `<dt>${label}</dt><dd>${e(value)}</dd>`).join('')}</dl>${button('Copiar respostas','copyBall',text,'small')}</details>`;
+      return `<details><summary>${e(name)}</summary>${fields.length ? `<dl class="ball-responses">${fields.map(([label,value]) => `<dt>${label}</dt><dd>${e(value)}</dd>`).join('')}</dl>${button('Copiar respostas','copyBall',text,'small')}` : '<p class="muted">Nenhuma resposta da bola salva.</p>'}</details>`;
     }).join('');
     return panel('Respostas das bolas',responses || '<p class="muted">As respostas aparecem aqui conforme o grupo enviar.</p>');
+  }
+  function ballImageEditor() {
+    const entries = state.players.map(p => {
+      const image = state.admin.ballImages.find(saved => saved.id === p.id)?.image || '';
+      const preview = image ? `<img class="admin-ball-image" src="${e(image)}" alt="Imagem da bola de ${e(p.name)}">` : '<p class="muted">Nenhuma imagem adicionada ainda.</p>';
+      const upload = row('Imagem final da bola','<input name="image" type="file" accept=".png,image/png" required><small>Envie em PNG. A otimização preserva o fundo transparente.</small>');
+      const editor = form('adminBallImage',hidden('owner',p.id)+upload,image ? 'Trocar imagem da bola' : 'Adicionar imagem da bola');
+      return `<details><summary>${e(p.name)} · ${image ? 'imagem pronta' : 'imagem pendente'}</summary>${preview}${editor}</details>`;
+    }).join('');
+    return panel('Imagens das bolas',`<p>Adicione a arte pronta de cada bola. Ela aparece sozinha no slide de adivinhação e depois vai para a árvore.</p>${entries}`);
   }
   function releasePanel(kind,title) {
     const items = state.admin.notes.filter(note => note.kind === kind);
@@ -279,11 +329,22 @@
     if (!r) return '<p>A organização ainda vai abrir a apresentação.</p>';
     if (r.kind === 'welcome') {
       const photos = state.players.map(p => `<figure class="welcome-person"><div class="welcome-photo" style="--accent:${p.color}">${portrait(p,p.name)}</div><figcaption>${e(p.name)}</figcaption></figure>`).join('');
-      return `<div class="welcome-kicker">UMA NOITE PRA CELEBRAR O OFF</div><div class="welcome-gallery" aria-label="Fotos de todo o elenco">${photos}</div><div class="event-countdown" id="event-countdown" aria-label="Contagem regressiva até 22 de dezembro às 22 horas"><p class="countdown-title">A contagem para a nossa confra</p><div class="countdown-grid" aria-live="off"><span><strong data-time-unit>--</strong><small>dias</small></span><span><strong data-time-unit>--</strong><small>horas</small></span><span><strong data-time-unit>--</strong><small>min</small></span><span><strong data-time-unit>--</strong><small>seg</small></span></div><p class="countdown-message" data-countdown-message>22 de dezembro às 22h · horário de Fortaleza</p></div><p class="welcome-caption">Que comece a nossa noite de Natal ✦</p>${host && state.phase === 'prep' ? button('Começar dinâmicas','start','','primary welcome-start') : ''}`;
+      return `<div class="welcome-kicker">UMA NOITE PRA CELEBRAR O OFF</div><div class="welcome-gallery" aria-label="Fotos de todo o elenco">${photos}</div>${countdown()}<p class="welcome-caption">Que comece a nossa noite de Natal ✦</p>${host && state.phase === 'prep' ? button('Começar dinâmicas','start','','primary welcome-start') : ''}`;
     }
     if (r.kind === 'guide') return `<div class="guide-card"><p class="guide-lead">${e(r.text)}</p><h2>Como vai funcionar</h2><ol class="guide-steps">${r.steps.map(step => `<li>${e(step)}</li>`).join('')}</ol></div>`;
     if (r.kind === 'intro') return '<p>Uma missão secreta para cada pessoa. Vamos descobrir quem recebeu cada uma?</p>';
     if (r.kind === 'tree') return state.tree.length ? tree(true) : '<p>As bolas reveladas aparecem aqui.</p>';
+    if (r.kind === 'sweet-exchange') {
+      const leaders = state.scores.filter(player => player.points === state.scores[0]?.points);
+      const lead = leaders.length > 1
+        ? leaders.map(player => e(player.name)).join(', ')
+        : e(leaders[0]?.name || 'a pessoa com mais pontos');
+      const message = state.scores[0]?.points === 0 && leaders.length === state.players.length
+        ? 'Todo mundo empatou no placar; escolham juntas quem começa.'
+        : leaders.length > 1 ? `Empate no topo! ${lead} começam a troca.` : `Quem começa é ${lead}, que terminou a noite com mais pontos.`;
+      return `<div class="night-finale"><span class="night-finale-icon" aria-hidden="true">🎁</span><p class="night-finale-kicker">AGORA É HORA DE TROCAR PRESENTES</p><h2>Chegou o momento do nosso Amigo Doce!</h2><p>${message}</p><p>Depois, a brincadeira continua seguindo a ordem combinada pelo grupo.</p></div>`;
+    }
+    if (r.kind === 'mail-release') return `<div class="night-finale"><span class="night-finale-icon" aria-hidden="true">✉</span><p class="night-finale-kicker">A NOITE FOI INCRÍVEL</p><h2>Seus recadinhos estão liberados!</h2><p>Entrem nos perfis e abram o <strong>Correio Secreto</strong> para ler as mensagens. Depois, cada uma também pode rever os resultados na visão geral da noite.</p>${host && state.phase === 'live' ? button('Encerrar e abrir a visão geral','finish','','primary') : ''}</div>`;
     if (r.kind === 'predictions') {
       const visible = state.predictions;
       const total = state.predictionTotal;
@@ -292,13 +353,15 @@
       const empty = total ? 'As previsões estão guardadas. Clique em “Mostrar próxima” para começar.' : 'A organização ainda não liberou as previsões.';
       return `<p class="prompt">Previsões anônimas do OFF, sem identificar quem enviou.</p>${progress}${notes(visible,empty)}${host && hasMore ? button('Mostrar próxima','nextPrediction','','primary') : ''}${host && total && !hasMore ? '<p class="prediction-finished">Todas as previsões foram reveladas.</p>' : ''}`;
     }
-    if (r.kind === 'score') return podium()+(host && state.phase === 'live' ? button('Encerrar e abrir revisão','finish','','primary') : '');
+    if (r.kind === 'score') return podium();
     const identityRound = r.kind === 'identity';
     const identityOwner = identityRound && r.revealedPerson ? person(r.revealedPerson) : null;
     const identityCard = identityOwner ? `<div class="identity-owner-before">${avatar(identityOwner,'reveal-portrait')}<div><small>Esta pessoa pode se revelar antes</small><strong>${e(identityOwner.name)}</strong></div></div>` : '';
     const choiceList = identityRound
       ? `<ol class="choices">${r.choices.map(t => `<li>${e(t)}</li>`).join('')}</ol>` : '';
-    const ball = r.kind === 'ornament' ? bauble(r.ballColor,r.symbol) : '';
+    const ball = r.kind === 'ornament'
+      ? r.image ? `<img class="ornament-reveal-image" src="${e(r.image)}" alt="Bola de Natal personalizada">` : bauble(r.ballColor,r.symbol)
+      : '';
     const prompt = r.kind === 'quote' ? `<blockquote class="quote-prompt"><p>${e(r.text)}</p></blockquote>`
       : ball+(r.text ? `<p class="prompt">${e(r.text)}</p>` : '');
     if (r.result && r.kind === 'award') return prompt+awardResult(r);
@@ -316,10 +379,11 @@
   function stage(host) {
     const r = state.current;
     const nth = r ? `<span class="kicker">${state.index+1} / ${state.total}</span>` : '';
-    const wide = ['welcome','score'].includes(r?.kind);
-    return `<section class="stage"><div class="stage-top">${host ? `<div class="actions stage-controls">${button('← Anterior','step',-1)}${button('Próximo →','step',1,'primary')}</div><div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' ? button('Encerrar e abrir revisão','finish') : ''}${button('Tela cheia','fullscreen')}</div>` : ''}</div>
-    <div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'score' ? ' round-score' : ''}">${nth}<h1>${e(r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>
-    ${host ? `<footer class="stage-footer"><label>Ir para o slide<select id="jump">${state.admin.slides.map((s,i) => option(String(i),(i+1)+' · '+s.title,String(state.index))).join('')}</select></label></footer>` : ''}</section>`;
+    const wide = ['welcome','score','sweet-exchange','mail-release'].includes(r?.kind);
+    const stageTop = host ? `<div class="stage-top"><div class="actions stage-controls">${button('← Anterior','step',-1)}${r?.kind !== 'mail-release' ? button('Próximo →','step',1,'primary') : ''}</div><div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div></div>` : '';
+    const roundClass = r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
+    const footer = host ? `<footer class="stage-footer"><label>Ir para o slide<select id="jump">${state.admin.slides.map((s,i) => option(String(i),(i+1)+' · '+s.title,String(state.index))).join('')}</select></label></footer>` : '';
+    return `<section class="stage">${stageTop}<div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${roundClass}">${nth}<h1>${e(r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>${footer}</section>`;
   }
   function review() {
     const groups = [['mission','Missões secretas'],['identity','Identidade secreta'],['quote','Quem Mandou Isso?'],['award','OFF Awards'],['ornament','De quem é essa bola?']];
@@ -336,8 +400,8 @@
       return `<details class="panel review-group"><summary>${title}</summary><ol class="review-list">${rows}</ol></details>`;
     }).join('');
     const treeReview = state.tree.length ? panel('A árvore do OFF',tree(true)) : '';
-    return heading('Rever a noite','As brincadeiras e os resultados que foram revelados no telão.')+`<div class="review-sections">${rounds}${treeReview}${cards(
-      panel('Placar final',score())+panel('Previsões anônimas para 2027',notes(state.predictions)))}</div>`;
+    return heading('Visão geral da noite','Reveja as brincadeiras, os resultados, o placar e as previsões reveladas no telão.')+`<div class="review-sections">${rounds}${treeReview}${cards(
+      panel('Placar final',score())+panel('Previsões anônimas para 2027',notes(state.predictions))+panel('Correio Secreto','Seus recadinhos também estão liberados no seu perfil.'+link('correio','Abrir meus recadinhos','small')))}</div>`;
   }
   const pages = { inicio:home, entrar:enter, preparacao:preparation, bola:ball, missao:mission, identidade:identity, awards, correio:mail, previsoes:predictions, revisao:review,
     arvore:treePage, placar:() => heading('Placar')+panel('Pontos da noite',score()), organizacao:organizer, apresentacao:() => stage(true), aovivo:() => stage(false) };
@@ -484,7 +548,7 @@
     const index = state.index+delta;
     if (index >= 0 && index < state.total) send('slide',{index});
   }
-  document.addEventListener('submit',event => {
+  document.addEventListener('submit',async event => {
     const f = event.target.closest('form[data-form]');
     if (!f) return;
     event.preventDefault();
@@ -494,6 +558,12 @@
       fields.correct = values.getAll('correct');
       const complete = f.querySelector('input[name="complete"]');
       if (complete) fields.complete = complete.checked;
+    }
+    if (f.dataset.form === 'adminBallImage') {
+      const file = values.get('image');
+      if (!(file instanceof File) || !file.size) { notify('Escolha a imagem da bola.'); return; }
+      try { fields.image = await compactBallImage(file); }
+      catch (error) { notify(error.message); return; }
     }
     send(f.dataset.form,fields);
   });
@@ -510,6 +580,10 @@
       location.replace(location.pathname+'#inicio');
       setTimeout(() => location.reload(),0);
       return;
+    }
+    if (act === 'adminResetParticipant') {
+      const name = person(value)?.name || 'esta pessoa';
+      if (!confirm(`Resetar todas as respostas de ${name}?\n\nSerão apagados: bola, identidade secreta, votos, recados e previsões enviados e palpites. A imagem da bola, a missão e os recados recebidos serão mantidos.`)) return;
     }
     if (act === 'step') step(Number(value));
     else if (act === 'refresh') refresh();

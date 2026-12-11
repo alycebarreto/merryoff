@@ -29,7 +29,7 @@
   const missions = legacyMissions.map((mission,index) => removedMissionSlots.has(index) ? null : mission);
   const previousAwards = ['Pérola do Ano', 'Melhor Plot Twist', 'Áudio que Virava Podcast', 'GPS do Rolê', 'Patrimônio do OFF', 'Sumiu e Voltou com Novidades']
     .map((title,i) => ({ id:'a'+i, title, description:'' }));
-  const currentVersion = 7;
+  const currentVersion = 8;
   const awardCatalog = [
     ['central-inteligencia', 'Central de Inteligência', 'Sempre sabe de todas as fofocas.'],
     ['sumida', 'Sumida do Ano', 'Desaparece e volta como se nada tivesse acontecido.'],
@@ -72,8 +72,8 @@
   const member = id => players.find(p => p.id === id);
   const token = () => Array.from(global.crypto.getRandomValues(new Uint8Array(18)), n => n.toString(16).padStart(2, '0')).join('');
   const missionRelease = Date.parse('2026-12-22T22:00:00-03:00');
-  const create = () => ({ version:currentVersion, pin: '', codes: {}, sessions: {}, phase: 'prep', cursor: 0, predictionIndex:0,
-    assignments: {}, identities: {}, balls: {}, ballots: {}, sweet: {}, joined: {}, notes: [], archive: [], guesses: {}, results: {} });
+  const create = () => ({ version:currentVersion, pin: '', codes: {}, sessions: {}, phase: 'prep', cursor: 0, predictionIndex:0, mailReleased:false,
+    assignments: {}, identities: {}, balls: {}, ballImages:{}, ballots: {}, sweet: {}, joined: {}, notes: [], archive: [], guesses: {}, results: {} });
   const fail = message => { throw new Error(message); };
   const clean = (value, limit, label) => {
     if (typeof value !== 'string' || !value.trim() || value.trim().length > limit) fail(label + ' deve ter entre 1 e ' + limit + ' caracteres.');
@@ -88,7 +88,8 @@
     const legacy = s.identities[id];
     return s.balls?.[id] ?? (legacy?.clue ? { key:legacy.key, clue:legacy.clue, symbol:legacy.symbol } : null);
   };
-  const ballRevealed = (s,id) => !!s.results['o'+ballFor(s,id)?.key];
+  const ballKey = (s,id) => ballFor(s,id)?.key || s.ballImages?.[id]?.key;
+  const ballRevealed = (s,id) => !!s.results['o'+ballKey(s,id)];
   const guessable = round => ['mission','identity','quote','ornament'].includes(round.kind);
   const eligible = (round,answer,id) => id !== answer && id !== round.owner;
   const correctGuessers = (s,round,answer) => Object.entries(s.guesses[round.id] || {})
@@ -125,14 +126,16 @@
       'Alyce revela quem recebeu mais votos; se houver empate, aparecem todas as vencedoras.',
       'Cada vencedora ganha 100 pontos quando a organização avança para o próximo slide.',
     ],categoriesFor(s).map(({ id,title,description }) => ({ id, kind:'award', title, text:description })));
-    section('ornaments','Bolas de Natal','Cada bola foi personalizada com as respostas do questionário.',[
-      'Observem somente a cor e o símbolo da bola e tentem adivinhar de quem é.',
+    section('ornaments','Bolas de Natal','Uma imagem personalizada da bola aparece sem dica textual.',[
+      'Observem a imagem da bola e tentem adivinhar de quem é.',
       'Alyce revela a dona ou o dono e marca todas que acertaram.',
       'Cada bola revelada vai para a árvore do OFF.',
-    ],Object.keys({ ...s.identities, ...s.balls }).flatMap(owner => {
+    ],Object.keys({ ...s.identities, ...s.balls, ...s.ballImages }).flatMap(owner => {
       const ball = ballFor(s,owner);
-      return ball ? [{ id:'o'+ball.key, kind:'ornament', title:'De quem é essa bola?',
-        symbol:ball.symbol || '✶', ballColor:ball.color || '', owner }] : [];
+      const image = s.ballImages?.[owner]?.image || '';
+      const key = ball?.key || s.ballImages?.[owner]?.key;
+      return key ? [{ id:'o'+key, kind:'ornament', title:'De quem é essa bola?',
+        symbol:ball?.symbol || '✶', ballColor:ball?.color || '', image, owner }] : [];
     }));
     section('tree','A árvore do OFF','As bolas descobertas formam a árvore coletiva do grupo.',[
       'Cada enfeite corresponde a uma pessoa do OFF.',
@@ -147,6 +150,8 @@
       'Acertos em respostas valem os pontos indicados na brincadeira.',
       'Cada prêmio do OFF Awards vale 100 pontos para cada vencedora.',
     ],[{ id:'score', kind:'score', title:'Placar final' }]);
+    slides.push({ id:'sweet-exchange', kind:'sweet-exchange', title:'Chegou a hora do Amigo Doce!' });
+    slides.push({ id:'mail-release', kind:'mail-release', title:'Seus recadinhos estão liberados!' });
     return slides;
   };
   function prepare(s, deck) {
@@ -209,14 +214,14 @@
     const allPredictions = s.notes.filter(n => n.kind === 'prediction' && n.published).map(n => n.text);
     const predictionIndex = Math.min(s.predictionIndex || 0,allPredictions.length);
     const predictionsVisible = (s.phase === 'live' && round.kind === 'predictions') || s.phase === 'done';
-    return { ...base, index:s.cursor, total:slides.length, missionOpen,
+    return { ...base, index:s.cursor, total:slides.length, missionOpen, mailReleased:!!s.mailReleased || s.phase === 'done',
       current:host || (s.phase !== 'prep' && (round.kind !== 'mission' || missionOpen)) ? { ...round, result,
         ...(round.kind === 'identity' ? { revealedPerson:owner } : {}),
         ...(automatic ? { manualCorrect:result.correct.filter(id => !automatic.includes(id)) } : {}),
         pick:s.guesses[round.id]?.[id], canGuess:owner !== id } : null,
       scores:s.phase !== 'prep' || host ? scores(s) : [],
       tree:host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
-        .map(r => ({ ...member(r.owner), symbol:r.symbol, ballColor:r.ballColor })) : [],
+        .map(r => ({ ...member(r.owner), symbol:r.symbol, ballColor:r.ballColor, image:r.image })) : [],
       mine:{ mission:missionOpen ? missions[s.assignments[id]] || null : null, identity:s.identities[id] || null,
         identityLocked:identityRevealed(s,id), ball:ballFor(s,id), ballLocked:ballRevealed(s,id),
         ballots:Object.fromEntries(categories.map(category => [category.id,s.ballots[category.id]?.[id] || ''])), sweet:!!s.sweet[id],
@@ -232,23 +237,26 @@
           ? [{ ...item, result:revealed, ...(item.kind === 'identity' ? { revealedPerson:owner } : {}) }] : [];
       }) : [],
       admin:host ? { codes:s.codes, notes:s.notes.map(({ id, kind, to, text, published }) => ({ id, kind, to, text, published })),
+        canResetResponses:s.phase === 'prep' && !Object.keys(s.results || {}).length,
         balls:players.flatMap(({ id }) => {
           const ball = ballFor(s,id);
           return ball ? [{ id, color:ball.color, hobby:ball.hobby, occupation:ball.occupation, love:ball.love, clue:ball.clue, extra:ball.extra }] : [];
         }),
+        ballImages:players.map(({ id }) => ({ id, image:s.ballImages?.[id]?.image || '' })),
         readiness:players.map(p => {
           const mailSent = mailRecipients(s,p.id).size;
           const openCategories = categories.filter(category => !category.revealed);
+          const awardVotes = openCategories.filter(category => s.ballots[category.id]?.[p.id]).length;
           const pending = [
             ...(!s.joined?.[p.id] ? ['Convite não acessado'] : []),
             ...(!ballFor(s,p.id) ? ['Bola de Natal'] : []),
-            ...(openCategories.some(category => !s.ballots[category.id]?.[p.id]) ? ['Votação do OFF Awards'] : []),
+            ...(awardVotes < openCategories.length ? ['Votação do OFF Awards'] : []),
             ...(!s.identities[p.id] ? ['Identidade secreta'] : []),
             ...(mailSent < players.length-1 ? [`Correio (${mailSent}/${players.length-1})`] : []),
             ...(!predictionFor(s,p.id) ? ['Previsão para 2027'] : []),
           ];
           return { id:p.id, identity:!!s.identities[p.id], mission:!!missions[s.assignments[p.id]], joined:!!s.joined?.[p.id],
-            ball:!!ballFor(s,p.id), mailSent, prediction:!!predictionFor(s,p.id), pending };
+            ball:!!ballFor(s,p.id), mailSent, prediction:!!predictionFor(s,p.id), awardVotes, awardVoteTotal:openCategories.length, pending };
         }),
         slides:slides.map(({ id, title }) => ({ id, title })) } : null };
   }
@@ -314,9 +322,34 @@
         prep();
         if (ballRevealed(s,id)) fail('Sua bola já foi revelada.');
         const extra = typeof input.extra === 'string' && input.extra.trim() ? clean(input.extra,160,'O detalhe extra') : '';
-        (s.balls ??= {})[id] = { key:ballFor(s,id)?.key || token(), color:clean(input.color,60,'A cor'),
+        (s.balls ??= {})[id] = { key:ballKey(s,id) || token(), color:clean(input.color,60,'A cor'),
           hobby:clean(input.hobby,160,'O hobby'), occupation:clean(input.occupation,160,'A profissão ou estudo'),
           love:clean(input.love,160,'O que você ama'), clue:clean(input.clue,160,'A mania ou frase'), extra };
+        break;
+      }
+      case 'adminBallImage': {
+        hostOnly(); prep();
+        const owner = target(input.owner);
+        if (ballRevealed(s,owner)) fail('Esta bola já foi revelada.');
+        const image = input.image;
+        if (typeof image !== 'string' || image.length > 76000 ||
+            !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) fail('Escolha uma imagem PNG ou WebP otimizada de até 56 KB.');
+        (s.ballImages ??= {})[owner] = { key:ballKey(s,owner) || token(), image };
+        break;
+      }
+      case 'adminResetParticipant': {
+        hostOnly(); prep();
+        const owner = target(input.id);
+        if (Object.keys(s.results || {}).length) fail('As respostas só podem ser zeradas antes das revelações.');
+        delete s.balls?.[owner];
+        delete s.identities?.[owner];
+        delete s.sweet?.[owner];
+        for (const [category,votes] of Object.entries(s.ballots || {})) {
+          delete votes[owner];
+          if (!Object.keys(votes).length) delete s.ballots[category];
+        }
+        for (const guesses of Object.values(s.guesses || {})) delete guesses[owner];
+        s.notes = s.notes.filter(note => !(['mail','prediction'].includes(note.kind) && note.from === owner));
         break;
       }
       case 'vote':
@@ -326,6 +359,18 @@
         (s.ballots[input.id] ??= {})[id] = target(input.choice);
         if (s.results[input.id]) delete s.results[input.id];
         break;
+      case 'voteAll': {
+        prep();
+        const openCategories = categoriesFor(s).filter(category => !awardRevealed(s,category.id));
+        if (!openCategories.length) fail('Não há categorias abertas para votar.');
+        const selections = openCategories.map(category => {
+          const choice = input['vote-'+category.id];
+          if (typeof choice !== 'string' || !choice) fail('Escolha alguém em “'+category.title+'”.');
+          return [category.id,target(choice)];
+        });
+        for (const [category,choice] of selections) (s.ballots[category] ??= {})[id] = choice;
+        break;
+      }
       case 'sweet': s.sweet[id] = !s.sweet[id]; break;
       case 'mail': {
         const to = target(input.to);
@@ -387,6 +432,10 @@
             if (passed.kind === 'award' && result?.winners?.length) result.pointsAwarded = true;
           }
         }
+        if (slideList[input.index].kind === 'mail-release') {
+          s.mailReleased = true;
+          for (const note of s.notes) if (note.kind === 'mail') note.published = true;
+        }
         s.cursor = input.index;
         break;
       case 'nextPrediction': {
@@ -432,6 +481,8 @@
       case 'finish':
         hostOnly();
         if (s.phase !== 'live') fail('A apresentação precisa estar em andamento.');
+        s.mailReleased = true;
+        for (const note of s.notes) if (note.kind === 'mail') note.published = true;
         s.phase = 'done'; break;
       default: fail('Ação desconhecida.');
     }

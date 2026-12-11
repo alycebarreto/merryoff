@@ -130,6 +130,13 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .guide-steps li { padding-left:.2rem; line-height:1.5; }
 .guide-steps li::marker { color:#8b302c; font-weight:700; }
 .round .clue-bauble { margin-left:auto; margin-right:auto; }
+.ornament-reveal-image { display:block; width:min(82vw,22rem); max-height:46vh; margin:1.1rem auto; object-fit:contain; filter:drop-shadow(0 .6rem .8rem #12251f40); }
+.admin-ball-image { display:block; width:min(36vw,9rem); aspect-ratio:1; margin:.6rem 0; border:1px solid #c8b78f; border-radius:.6rem; background:#fffaf0; object-fit:contain; }
+.ball-picture { width:3.1rem; height:3.1rem; overflow:visible; border:0; background:transparent; box-shadow:none; }
+.tree-ball-image { width:155%; height:155%; object-fit:contain; filter:drop-shadow(0 .22rem .3rem #101710a0); }
+.ornament .clue-bauble { width:100%; height:100%; margin:0; font-size:1.15rem; }
+.panel details input[type="file"] { max-width:100%; padding:.55rem; font-size:.9rem; }
+.panel details label small { display:block; margin-top:.3rem; color:var(--mute); font-size:.8rem; }
 .award-points,.prediction-counter,.prediction-finished { color:#8b302c !important; font-weight:700; }
 .prediction-counter,.prediction-finished { font-size:.95rem !important; }
 .identity-owner-before { display:flex; align-items:center; gap:.8rem; max-width:32rem; margin:.9rem 0; padding:.65rem .85rem; border-left:.25rem solid #8b302c; background:#8b302c12; text-align:left; }
@@ -142,6 +149,10 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .countdown-grid strong { color:#214332; font:700 clamp(1.15rem,3vw,1.75rem)/1.1 Georgia,serif; font-variant-numeric:tabular-nums; }
 .countdown-grid small { color:#79544a; font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .countdown-message { margin-top:.35rem; color:#546453 !important; font-size:.78rem !important; text-align:center; }
+.awards-ballot { display:grid; gap:1rem; }
+.awards-ballot .panel { display:grid; align-content:start; }
+.awards-save { position:sticky; bottom:.5rem; z-index:2; display:flex; justify-content:flex-end; padding:.6rem; border:1px solid #c9ae6b; border-radius:.65rem; background:linear-gradient(120deg,#f7efdc,#fff7e5); box-shadow:0 .35rem 1rem #06140d55; }
+.awards-save .button { min-width:13rem; }
 .round-score { text-align:center; }
 .round-score .final-score { max-width:58rem; margin:0 auto; }
 .round-score .podium-kicker { color:#8b302c; font-size:.75rem; font-weight:750; letter-spacing:.17em; }
@@ -201,3 +212,11 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.round-mail-release { display:grid; align-content:center; min-height:55vh; text-align:center; }
+.night-finale { max-width:50rem; margin:0 auto; }
+.night-finale-icon { display:grid; place-items:center; width:clamp(4.5rem,13vw,7rem); aspect-ratio:1; margin:0 auto 1rem; border:1px solid #c9ae6b; border-radius:50%; background:radial-gradient(circle at 35% 28%,#fff9e7,#e9d7af); box-shadow:0 .5rem 1.5rem #06140d35,inset 0 0 0 4px #fff7e5; font-size:clamp(2.5rem,7vw,4rem); }
+.night-finale-kicker { color:#963a32 !important; font-size:.72rem !important; font-weight:750; letter-spacing:.2em; }
+.night-finale h2 { max-width:18ch; margin:.4rem auto 1rem; color:#173a2e; font:clamp(2rem,5vw,4.25rem)/1.02 Georgia,serif; letter-spacing:-.04em; }
+.night-finale > p:not(.night-finale-kicker) { max-width:42rem; margin:.65rem auto; color:#435b4b; font-size:clamp(1.05rem,2.5vw,1.45rem); line-height:1.5; }
+.night-finale .button { margin-top:1rem; }
+.mail-profile-callout { margin:1rem 0; border:1px solid #c9ae6b; background:linear-gradient(120deg,#f7edcf,#fff7e5); }
