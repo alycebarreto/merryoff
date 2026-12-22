@@ -83,11 +83,12 @@
     const root = document.getElementById('event-countdown');
     if (!root) { clearInterval(countdownTimer); countdownTimer = null; return; }
     const remaining = Math.max(0,eventStart-Date.now());
-    const seconds = Math.floor(remaining/1000);
+    const seconds = Math.ceil(remaining/1000);
     const parts = [Math.floor(seconds/86400),Math.floor(seconds%86400/3600),Math.floor(seconds%3600/60),seconds%60];
     root.querySelectorAll('[data-time-unit]').forEach((part,index) => { part.textContent = String(parts[index]).padStart(2,'0'); });
     if (remaining === 0) {
       root.querySelector('.countdown-grid').hidden = true;
+      root.querySelector('.countdown-title').hidden = true;
       root.querySelector('[data-countdown-message]').textContent = 'Chegou a hora! Vamos começar as dinâmicas.';
       clearInterval(countdownTimer);
       countdownTimer = null;
@@ -95,12 +96,14 @@
   }
 
   function countdown() {
-    return `<div class="event-countdown" id="event-countdown" aria-label="Contagem regressiva até 22 de dezembro às 22 horas"><p class="countdown-title">A contagem para a nossa confra</p><div class="countdown-grid" aria-live="off"><span><strong data-time-unit>--</strong><small>dias</small></span><span><strong data-time-unit>--</strong><small>horas</small></span><span><strong data-time-unit>--</strong><small>min</small></span><span><strong data-time-unit>--</strong><small>seg</small></span></div><p class="countdown-message" data-countdown-message>22 de dezembro às 22h · horário de Fortaleza</p></div>`;
+    return `<div class="event-countdown" id="event-countdown" aria-label="Contagem regressiva até 22 de dezembro às 22 horas"><p class="countdown-title">Falta para a confra de hoje às 22h</p><div class="countdown-grid" aria-live="off"><span><strong data-time-unit>--</strong><small>dias</small></span><span><strong data-time-unit>--</strong><small>horas</small></span><span><strong data-time-unit>--</strong><small>min</small></span><span><strong data-time-unit>--</strong><small>seg</small></span></div><p class="countdown-message" data-countdown-message>22 de dezembro às 22h · horário de Fortaleza</p></div>`;
   }
 
   function syncCountdown() {
     if (!document.getElementById('event-countdown')) { clearInterval(countdownTimer); countdownTimer = null; return; }
-    if (countdownTimer === null) { updateCountdown(); countdownTimer = setInterval(updateCountdown,1000); }
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(updateCountdown,1000);
+    updateCountdown();
   }
 
   function tree(showRevealed=false) {
@@ -162,13 +165,13 @@
       <section class="panel mission-preview">${missionTeaser()}${link('missao','Abrir meu envelope')}</section></section>`;
   }
   function missionTeaser() {
-    return `<div class="mission-teaser"><span aria-hidden="true">✉</span><div><strong>${state.missionOpen ? 'Seu envelope secreto' : 'Seu envelope abre no dia 22'}</strong><p>${state.missionOpen ? 'Guarde sua missão em segredo durante o rolê.' : 'No dia da festa, você descobre a sua missão.'}</p></div></div>`;
+    return `<div class="mission-teaser"><span aria-hidden="true">✉</span><div><strong>${state.mine.mission ? 'Seu envelope secreto' : 'Aguardando o sorteio'}</strong><p>${state.mine.mission ? 'Guarde sua missão em segredo durante o rolê.' : 'Sua missão aparece aqui assim que a organização fizer o sorteio.'}</p></div></div>`;
   }
   function mission() {
     const own = state.mine.mission;
-    if (!state.missionOpen) return heading('Minha missão')+panel('Envelope fechado',missionTeaser());
-    return heading('Minha missão','O envelope é pessoal. Na apresentação, o grupo tenta descobrir quem recebeu cada missão.')+
-      cards(panel(own ? e(own[0]) : 'Envelope fechado',`<p>${own ? e(own[1]) : 'Sua missão aparece depois do sorteio.'}</p>`)+
+    if (!own) return heading('Minha missão')+countdown()+panel('Sorteio pendente',missionTeaser());
+    return heading('Minha missão','O envelope é pessoal. Na apresentação, o grupo tenta descobrir quem recebeu cada missão.')+countdown()+
+      cards(panel(e(own[0]),`<p>${e(own[1])}</p>`)+
       panel('Amigo Doce',`<p>${state.mine.sweet ? 'Presente marcado como comprado.' : 'Lembrete de comprar o presente do Amigo Doce.'}</p>${button(state.mine.sweet ? 'Desmarcar compra' : 'Já comprei','sweet')}`));
   }
   function ball() {
@@ -255,7 +258,7 @@
       : '<p>Todas responderam às etapas de preparação. 🎄</p>');
     return heading('Organização','Alyce · Merry OFF Christmas 2026')+
       `<div class="actions toolbar">${link('apresentacao','Modo apresentação','primary')}${state.phase === 'live' ? button('Voltar à preparação','reopenPrep') : ''}${state.phase === 'prep' ? link('preparacao','Ver passo a passo dos convidados') : ''}${state.phase === 'prep' && !admin.readiness.some(p => p.mission) ? button('Sortear as 9 missões','assign') : ''}</div>`+cards(
-      pendingPanel+panel('Convites individuais',`${admin.canResetResponses ? '<p class="muted">“Resetar respostas” apaga as respostas e envios da pessoa. A arte da bola, a missão e os recados recebidos ficam.</p>' : '<p class="muted">O reset fica disponível na preparação, antes de qualquer revelação.</p>'}<ul class="invite-list">${admin.readiness.map(p => `<li>${avatar(person(p.id),'mini')}<div><strong>${e(person(p.id).name)}</strong><small>${p.joined ? 'Entrou' : 'Aguardando entrada'} · ${p.ball ? 'Bola pronta' : 'Bola pendente'}</small><small>${p.identity ? 'Identidade pronta' : 'Identidade pendente'} · ${p.mailSent}/${state.players.length-1} recados · ${p.prediction ? 'Previsão enviada' : 'Previsão pendente'}</small><small>${p.awardVoteTotal ? `OFF Awards ${p.awardVotes}/${p.awardVoteTotal} votos` : 'Votação do OFF Awards encerrada'}</small>${admin.canResetResponses ? button('Resetar respostas','adminResetParticipant',p.id,'small') : '<button type="button" class="button small" disabled title="Disponível na preparação antes de qualquer revelação">Resetar respostas</button>'}</div><code>${e(admin.codes[p.id])}</code>${button('Copiar','copy',admin.codes[p.id],'small')}</li>`).join('')}</ul>`)+
+      pendingPanel+panel('Convites individuais',`${admin.canResetResponses ? '<p class="muted">“Resetar respostas” apaga as respostas e envios da pessoa. A arte da bola, a missão e os recados recebidos ficam.</p>' : '<p class="muted">O reset fica disponível na preparação, antes de qualquer revelação.</p>'}<ul class="invite-list">${admin.readiness.map(p => `<li>${avatar(person(p.id),'mini')}<div><strong>${e(person(p.id).name)}</strong><small>${p.joined ? 'Entrou' : 'Aguardando entrada'} · ${p.ball ? 'Bola pronta' : 'Bola pendente'}</small><small>${p.identity ? 'Identidade pronta' : 'Identidade pendente'} · ${p.mailSent}/${state.players.length-1} recados · ${p.prediction ? 'Previsão enviada' : 'Previsão pendente'}</small><small>${p.awardVoteTotal ? `OFF Awards ${p.awardVotes}/${p.awardVoteTotal} votos` : 'Votação do OFF Awards encerrada'}</small>${admin.canResetResponses && p.mailSent ? button('Zerar recados enviados','adminResetMail',p.id,'small')+' ' : ''}${admin.canResetResponses ? button('Resetar respostas','adminResetParticipant',p.id,'small') : '<button type="button" class="button small" disabled title="Disponível na preparação antes de qualquer revelação">Resetar respostas</button>'}</div><code>${e(admin.codes[p.id])}</code>${button('Copiar','copy',admin.codes[p.id],'small')}</li>`).join('')}</ul>`)+
       ballResponses()+ballImageEditor()+releasePanel('mail','Liberar recados')+releasePanel('prediction','Liberar previsões')+
       panel('Apresentação',button('Reiniciar apresentação e zerar placar','resetPresentation'))+
       (state.phase === 'prep' ? panel('Quem Mandou Isso?',`<p>${quoteCount()}.</p>`+form('archive',hidden('kind','quote')+area('text','Nova frase','','450')+select('answer','Quem mandou?',people()),'Guardar frase')) : ''));
@@ -442,8 +445,8 @@
     const celebration = completedStep === current ? `<p class="step-celebration" role="status"><span aria-hidden="true">✓</span> Etapa concluída!</p>` : '';
     const demoBanner = demoMode ? `<aside class="demo-ribbon"><span><strong>Prévia de apresentação</strong> · dados fictícios, salvos só neste navegador</span>${button('Apagar demonstração','clearDemo','','small')}</aside>` : '';
     const contentHtml = demoBanner+(storageError ? '<p class="storage-warning">O navegador bloqueou a gravação local. Nesta aba, os dados duram até você fechar a página.</p>' : '')+progress+celebration+pages[current]();
-    window.MerryReactShell.render({ navigationHtml, contentHtml, notice });
-    syncCountdown();
+    window.MerryReactShell.render({ navigationHtml, contentHtml, notice, syncCountdown });
+
   }
   function notify(text) {
     notice = text;
@@ -593,6 +596,10 @@
       location.replace(location.pathname+'#inicio');
       setTimeout(() => location.reload(),0);
       return;
+    }
+    if (act === 'adminResetMail') {
+      const name = person(value)?.name;
+      if (!name || !confirm('Zerar todos os recados enviados por '+name+'? Inclusive os já liberados serão apagados. '+name+' poderá escrever novamente. Recados recebidos e demais respostas ficam intactos. Essa ação não pode ser desfeita.')) return;
     }
     if (act === 'adminResetParticipant') {
       const name = person(value)?.name || 'esta pessoa';

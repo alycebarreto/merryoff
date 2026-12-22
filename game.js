@@ -7,7 +7,7 @@
     ['barbara', 'Bárbara', 'Noel dos Laços', '🎀', '#ef9f9e'],
     ['duda', 'Duda', 'Duende do Chocolate', '☕', '#db9b83'],
     ['gleyciane', 'Gleyciane', 'Rainha dos Biscoitos', '🍪', '#f3b791'],
-    ['jessica', 'Jessica', 'Fada dos Presentes', '🎁', '#e598ae'],
+    ['jessica', 'Jéssica', 'Fada dos Presentes', '🎁', '#e598ae'],
     ['lorena', 'Lorena', 'Duende do Azevinho', '🍃', '#9ac8a6'],
     ['tereza', 'Tereza', 'Guardiã da Neve', '❄️', '#a3cdef'],
     ['victor', 'Victor Hugo', 'Rena do Trenó', '🦌', '#dfa87d'],
@@ -226,7 +226,7 @@
       scores:s.phase !== 'prep' || host ? scores(s) : [],
       tree:host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
         .map(r => ({ ...member(r.owner), symbol:r.symbol, ballColor:r.ballColor, image:r.image })) : [],
-      mine:{ mission:missionOpen ? missions[s.assignments[id]] || null : null, identity:s.identities[id] || null,
+      mine:{ mission:missions[s.assignments[id]] || null, identity:s.identities[id] || null,
         identityLocked:identityRevealed(s,id), ball:ballFor(s,id), ballLocked:ballRevealed(s,id),
         ballots:Object.fromEntries(categories.map(category => [category.id,s.ballots[category.id]?.[id] || ''])), sweet:!!s.sweet[id],
         mail:s.notes.filter(n => n.kind === 'mail' && n.to === id && n.published).map(n => n.text),
@@ -340,6 +340,13 @@
         if (typeof image !== 'string' || image.length > 76000 ||
             !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) fail('Escolha uma imagem PNG ou WebP otimizada de até 56 KB.');
         (s.ballImages ??= {})[owner] = { key:key || token(), image };
+        break;
+      }
+      case 'adminResetMail': {
+        hostOnly(); prep();
+        const owner = target(input.id);
+        if (Object.keys(s.results || {}).length) fail('Os recados só podem ser zerados antes das revelações.');
+        s.notes = s.notes.filter(note => note.kind !== 'mail' || note.from !== owner);
         break;
       }
       case 'adminResetParticipant': {

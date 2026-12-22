@@ -38,7 +38,8 @@ function StatusToast({ message }) {
   }, message || '');
 }
 
-function AppShell({ navigationHtml, contentHtml, notice }) {
+function AppShell({ navigationHtml, contentHtml, notice, syncCountdown }) {
+  React.useLayoutEffect(() => { syncCountdown?.(); }, [contentHtml, syncCountdown]);
   return h(React.Fragment, null, [
     h('div', { className: 'ambient-seal ambient-seal-left', 'aria-hidden': 'true', key: 'left' }, '❧'),
     h('div', { className: 'ambient-seal ambient-seal-right', 'aria-hidden': 'true', key: 'right' }, '✧'),

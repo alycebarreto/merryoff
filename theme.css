@@ -293,3 +293,4 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .round-tree .ornament .clue-bauble { font-size: clamp(1rem, 4svh, 2rem); }
 .round-tree .tree-ball-image { width: 145%; height: 145%; }
 .round-tree .light { background: #ffe4aa; box-shadow: 0 0 .65rem #ffd392, 0 0 1.4rem #eda35e; }
+.countdown-grid[hidden] { display:none; }
