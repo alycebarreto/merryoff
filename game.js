@@ -427,6 +427,13 @@
         if (s.phase !== 'live') fail('A apresentação precisa estar em andamento.');
         s.phase = 'prep'; s.cursor = 0;
         break;
+      case 'resetPresentation':
+        hostOnly();
+        s.phase = 'prep';
+        s.cursor = 0;
+        s.predictionIndex = 0;
+        s.results = {};
+        break;
       case 'slide':
         hostOnly();
         const slideList = rounds(s);

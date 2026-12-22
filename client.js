@@ -257,6 +257,7 @@
       `<div class="actions toolbar">${link('apresentacao','Modo apresentação','primary')}${state.phase === 'live' ? button('Voltar à preparação','reopenPrep') : ''}${state.phase === 'prep' ? link('preparacao','Ver passo a passo dos convidados') : ''}${state.phase === 'prep' && !admin.readiness.some(p => p.mission) ? button('Sortear as 9 missões','assign') : ''}</div>`+cards(
       pendingPanel+panel('Convites individuais',`${admin.canResetResponses ? '<p class="muted">“Resetar respostas” apaga as respostas e envios da pessoa. A arte da bola, a missão e os recados recebidos ficam.</p>' : '<p class="muted">O reset fica disponível na preparação, antes de qualquer revelação.</p>'}<ul class="invite-list">${admin.readiness.map(p => `<li>${avatar(person(p.id),'mini')}<div><strong>${e(person(p.id).name)}</strong><small>${p.joined ? 'Entrou' : 'Aguardando entrada'} · ${p.ball ? 'Bola pronta' : 'Bola pendente'}</small><small>${p.identity ? 'Identidade pronta' : 'Identidade pendente'} · ${p.mailSent}/${state.players.length-1} recados · ${p.prediction ? 'Previsão enviada' : 'Previsão pendente'}</small><small>${p.awardVoteTotal ? `OFF Awards ${p.awardVotes}/${p.awardVoteTotal} votos` : 'Votação do OFF Awards encerrada'}</small>${admin.canResetResponses ? button('Resetar respostas','adminResetParticipant',p.id,'small') : '<button type="button" class="button small" disabled title="Disponível na preparação antes de qualquer revelação">Resetar respostas</button>'}</div><code>${e(admin.codes[p.id])}</code>${button('Copiar','copy',admin.codes[p.id],'small')}</li>`).join('')}</ul>`)+
       ballResponses()+ballImageEditor()+releasePanel('mail','Liberar recados')+releasePanel('prediction','Liberar previsões')+
+      panel('Apresentação',button('Reiniciar apresentação e zerar placar','resetPresentation'))+
       (state.phase === 'prep' ? panel('Quem Mandou Isso?',`<p>${quoteCount()}.</p>`+form('archive',hidden('kind','quote')+area('text','Nova frase','','450')+select('answer','Quem mandou?',people()),'Guardar frase')) : ''));
   }
   function ballResponses() {
@@ -597,6 +598,7 @@
       const name = person(value)?.name || 'esta pessoa';
       if (!confirm(`Resetar todas as respostas de ${name}?\n\nSerão apagados: bola, identidade secreta, votos, recados e previsões enviados e palpites. A imagem da bola, a missão e os recados recebidos serão mantidos.`)) return;
     }
+    if (act === 'resetPresentation' && !confirm('Reiniciar a apresentação e zerar o placar? As respostas, os votos, os palpites e os demais envios serão mantidos.')) return;
     if (act === 'step') step(Number(value));
     else if (act === 'refresh') refresh();
     else if (act === 'fullscreen') {
