@@ -220,3 +220,23 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .night-finale > p:not(.night-finale-kicker) { max-width:42rem; margin:.65rem auto; color:#435b4b; font-size:clamp(1.05rem,2.5vw,1.45rem); line-height:1.5; }
 .night-finale .button { margin-top:1rem; }
 .mail-profile-callout { margin:1rem 0; border:1px solid #c9ae6b; background:linear-gradient(120deg,#f7edcf,#fff7e5); }
+
+.mission-decision {
+  margin: 1rem 0;
+  border: 1px solid #a78b51;
+  border-radius: .75rem;
+  padding: 1rem;
+}
+.mission-decision legend {
+  padding: 0 .4rem;
+  font-weight: 700;
+}
+.mission-decision .button {
+  min-height: 3.5rem;
+  padding: .75rem 1.1rem;
+  font-size: 1.1rem;
+}
+.mission-decision .button[aria-pressed="true"] {
+  outline: 2px solid #e8c578;
+  outline-offset: 3px;
+}

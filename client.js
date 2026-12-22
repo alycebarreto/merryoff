@@ -291,7 +291,7 @@
   function revelation(r) {
     const result = r.result;
     const isIdentity = r.kind === 'identity';
-    const revealed = ['ornament','quote'].includes(r.kind) ? person(result.answer) : null;
+    const revealed = ['mission','ornament','quote'].includes(r.kind) ? person(result.answer) : null;
     const answer = isIdentity ? r.choices[Number(result.answer)] : person(result.answer)?.name;
     const name = isIdentity ? '<small class="answer-label">A mentira era</small>' : '';
     return `<div class="answer-detail">${revealed ? avatar(revealed,'reveal-portrait') : ''}<div>${name}<strong>${e(answer)}</strong>${result.complete ? '<small>Missão cumprida · +100 pontos</small>' : ''}${result.correct.length ? `<small>+${result.points} para ${result.correct.map(id => e(person(id)?.name)).join(', ')}</small>` : ''}</div></div>`;
@@ -316,14 +316,22 @@
     const eligible = state.players.filter(p => p.id !== r.result.answer && p.id !== r.revealedPerson
       && (!r.result.correct.includes(p.id) || selected.includes(p.id)));
     const checks = eligible.map(p => `<label class="check"><input type="checkbox" name="correct" value="${e(p.id)}"${selected.includes(p.id) ? ' checked' : ''}> ${e(p.name)}</label>`).join('');
-    const missionDone = r.kind === 'mission'
-      ? `<label class="check mission-complete-check"><input type="checkbox" name="complete"${r.result.complete ? ' checked' : ''}> Missão cumprida? (+100 pontos para ${e(person(r.result.answer)?.name || 'a pessoa da missão')})</label>` : '';
-    if (!eligible.length && !missionDone) return '';
-    const legend = ['quote','ornament'].includes(r.kind) ? 'QUEM ACERTOU?'
-      : r.kind === 'mission' ? 'Quem acertou em voz alta?'
-      : 'A pessoa revelada diz quem acertou. Marque todas que ela citar:';
+    if (!eligible.length) return '';
+    const legend = r.kind === 'mission' ? 'Quem acertou em voz alta?' : 'QUEM ACERTOU?';
     const spoken = checks ? `<fieldset class="spoken-guesses"><legend>${legend}</legend><div class="checks">${checks}</div></fieldset>` : '';
-    return form('markCorrect',hidden('id',r.id)+missionDone+spoken,r.kind === 'mission' ? 'Guardar resultado' : 'Guardar acertos');
+    return form('markCorrect',hidden('id',r.id)+spoken,'Guardar acertos');
+  }
+  function missionDecision(r) {
+    return `<form data-form="markMission">
+      ${hidden('id',r.id)}
+      <fieldset class="mission-decision">
+        <legend>Conseguiu cumprir a missão?</legend>
+        <div class="actions">
+          <button class="button primary" name="complete" value="yes" aria-pressed="${r.result.complete === true}">✅ Sim, cumpriu — +100 pontos</button>
+          <button class="button" name="complete" value="no" aria-pressed="${r.result.complete === false}">❌ Não cumpriu — 0 pontos</button>
+        </div>
+      </fieldset>
+    </form>`;
   }
   function stageContent(r,host) {
     if (!r) return '<p>A organização ainda vai abrir a apresentação.</p>';
@@ -356,7 +364,7 @@
     if (r.kind === 'score') return podium();
     const identityRound = r.kind === 'identity';
     const identityOwner = identityRound && r.revealedPerson ? person(r.revealedPerson) : null;
-    const identityCard = identityOwner ? `<div class="identity-owner-before">${avatar(identityOwner,'reveal-portrait')}<div><small>Esta pessoa pode se revelar antes</small><strong>${e(identityOwner.name)}</strong></div></div>` : '';
+    const identityCard = identityOwner ? `<div class="identity-owner-before">${avatar(identityOwner,'reveal-portrait')}<div><strong>${e(identityOwner.name)}</strong><small>+20 pontos por acerto</small></div></div>` : '';
     const choiceList = identityRound
       ? `<ol class="choices">${r.choices.map(t => `<li>${e(t)}</li>`).join('')}</ol>` : '';
     const ball = r.kind === 'ornament'
@@ -366,10 +374,11 @@
       : ball+(r.text ? `<p class="prompt">${e(r.text)}</p>` : '');
     if (r.result && r.kind === 'award') return prompt+awardResult(r);
     if (r.result) return prompt+identityCard+choiceList+`<div class="answer">${revelation(r)}</div>`+
-      (host && state.phase === 'live' ? spokenGuesses(r) : '');
+      (host && state.phase === 'live' ? (r.kind === 'mission' ? missionDecision(r) : '')+spokenGuesses(r) : '');
     if (state.phase !== 'live') return prompt+identityCard+choiceList;
     if (host) {
-      return prompt+identityCard+choiceList+form('reveal',hidden('id',r.id),r.kind === 'award' ? 'Revelar resultado' : 'Revelar resposta');
+      const label = r.kind === 'mission' ? 'Revelar' : r.kind === 'award' ? 'Revelar resultado' : 'Revelar resposta';
+      return prompt+identityCard+choiceList+form('reveal',hidden('id',r.id),label);
     }
     if (r.kind === 'award') return prompt+'<p>Aguardando a revelação dos votos.</p>';
     if (!r.canGuess) return prompt+identityCard+choiceList+'<p>Esta rodada é sua. Aguarde a revelação.</p>';
@@ -556,8 +565,11 @@
     const fields = Object.fromEntries(values);
     if (f.dataset.form === 'markCorrect') {
       fields.correct = values.getAll('correct');
-      const complete = f.querySelector('input[name="complete"]');
-      if (complete) fields.complete = complete.checked;
+    }
+    if (f.dataset.form === 'markMission') {
+      const decision = event.submitter?.value;
+      if (decision !== 'yes' && decision !== 'no') return;
+      fields.complete = decision === 'yes';
     }
     if (f.dataset.form === 'adminBallImage') {
       const file = values.get('image');

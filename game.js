@@ -466,7 +466,15 @@
         const answer = current.kind === 'identity' ? current.answer : current.owner ?? current.answer;
         const correct = correctPlayers(s,current,answer,input.correct);
         const points = ['mission','ornament'].includes(current.kind) ? 30 : 20;
-        s.results[current.id] = { answer, correct, points, complete:current.kind === 'mission' && !!input.complete };
+        s.results[current.id] = { answer, correct, points, complete:current.kind === 'mission' ? null : false };
+        break;
+      }
+      case 'markMission': {
+        hostOnly();
+        const result = s.results[current.id];
+        if (s.phase !== 'live' || current.kind !== 'mission' || current.id !== input.id || !result) fail('Revele a missão primeiro.');
+        if (typeof input.complete !== 'boolean') fail('Informe se a missão foi cumprida.');
+        result.complete = input.complete;
         break;
       }
       case 'markCorrect': {
@@ -475,7 +483,6 @@
         if (s.phase !== 'live' || current.id !== input.id || !result || !guessable(current)) fail('Revele a resposta desta rodada primeiro.');
         if (!Array.isArray(input.correct)) fail('Informe quem acertou em voz alta.');
         result.correct = correctPlayers(s,current,result.answer,input.correct);
-        if (current.kind === 'mission') result.complete = !!input.complete;
         break;
       }
       case 'finish':
