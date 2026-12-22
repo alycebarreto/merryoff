@@ -5,7 +5,7 @@
     ['barbara', 'Bárbara', 'Noel dos Laços', '🎀', '#ef9f9e'],
     ['duda', 'Duda', 'Duende do Chocolate', '☕', '#db9b83'],
     ['gleyciane', 'Gleyciane', 'Rainha dos Biscoitos', '🍪', '#f3b791'],
-    ['jessica', 'Jessica', 'Fada dos Presentes', '🎁', '#e598ae'],
+    ['jessica', 'Jéssica', 'Fada dos Presentes', '🎁', '#e598ae'],
     ['lorena', 'Lorena', 'Duende do Azevinho', '🍃', '#9ac8a6'],
     ['tereza', 'Tereza', 'Guardiã da Neve', '❄️', '#a3cdef'],
     ['victor', 'Victor Hugo', 'Rena do Trenó', '🦌', '#dfa87d'],
