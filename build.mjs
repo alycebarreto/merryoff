@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import quoteDeck from './quote-deck.json' with { type:'json' };
+import ballImages from './ball-images.json' with { type:'json' };
 
 const url = name => new URL(name, import.meta.url);
 const rootDir = dirname(fileURLToPath(import.meta.url));
@@ -46,8 +47,9 @@ if (process.argv.includes('--vercel')) {
   const safeDeck = JSON.stringify(quoteDeck).replaceAll('<','\\u003c');
   const offlineClient = withPortraits(embedded).replace('/* OFFLINE_QUOTES_START */ [] /* OFFLINE_QUOTES_END */',
     () => `/* OFFLINE_QUOTES_START */ ${safeDeck} /* OFFLINE_QUOTES_END */`);
+  const offlineGame = game.replace('/* DEFAULT_BALL_IMAGES */ {}', () => JSON.stringify(ballImages));
   const html = page.replace('<style>/* STYLE */</style>', () => `<style>${css}</style><style>${theme}</style>`)
-    .replace('/* GAME */', () => game).replace('/* REACT */', () => reactShell)
+    .replace('/* GAME */', () => offlineGame).replace('/* REACT */', () => reactShell)
     .replace('/* CLIENT */', () => offlineClient);
   const output = process.argv.includes('--preview') ? '.preview/Merry-OFF-Preview.html' : 'Merry-OFF-Christmas-2026.html';
   if (process.argv.includes('--preview')) await mkdir(url('.preview/'), { recursive: true });

@@ -105,8 +105,8 @@
 
   function tree(showRevealed=false) {
     const positions = [[50,26],[42,42],[58,42],[34,59],[50,57],[65,58],[27,77],[48,76],[71,76]];
-    const ornaments = showRevealed ? state.tree : positions.map(() => null);
-    return `<figure class="tree" aria-label="Árvore de Natal"><span class="tree-star">✦</span><div class="pine"></div><div class="trunk"></div>${ornaments.map((p,i) => {
+    const ornaments = positions.map((_,i) => showRevealed ? state.tree[i] : null);
+    return `<figure class="tree" aria-label="Árvore de Natal"><span class="tree-star" aria-hidden="true">★</span><div class="pine" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="trunk"></div>${ornaments.map((p,i) => {
       const [left,top] = positions[i];
       return p ? `<span class="ornament ball-picture" title="${e(p.name)}" style="left:${left}%;top:${top}%;--accent:${p.ballColor ? ballPaint(p.ballColor) : p.color}">${p.image ? `<img class="tree-ball-image" src="${e(p.image)}" alt="Bola de Natal de ${e(p.name)}">` : bauble(p.ballColor,p.symbol)}</span>` : `<i class="light" style="left:${left}%;top:${top}%"></i>`;
     }).join('')}</figure>`;
@@ -388,9 +388,9 @@
   function stage(host) {
     const r = state.current;
     const nth = r ? `<span class="kicker">${state.index+1} / ${state.total}</span>` : '';
-    const wide = ['welcome','score','sweet-exchange','mail-release'].includes(r?.kind);
+    const wide = ['welcome','tree','score','sweet-exchange','mail-release'].includes(r?.kind);
     const stageTop = host ? `<div class="stage-top"><div class="actions stage-controls">${button('← Anterior','step',-1)}${r?.kind !== 'mail-release' ? button('Próximo →','step',1,'primary') : ''}</div><div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div></div>` : '';
-    const roundClass = r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
+    const roundClass = r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'tree' ? ' round-tree' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
     const footer = host ? `<footer class="stage-footer"><label>Ir para o slide<select id="jump">${state.admin.slides.map((s,i) => option(String(i),(i+1)+' · '+s.title,String(state.index))).join('')}</select></label></footer>` : '';
     return `<section class="stage">${stageTop}<div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${roundClass}">${nth}<h1>${e(r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>${footer}</section>`;
   }

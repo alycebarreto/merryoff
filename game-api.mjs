@@ -1,6 +1,8 @@
 import './game.js';
+import ballImages from './ball-images.json' with { type:'json' };
 
 export const game = globalThis.MerryGame;
+game.setDefaultBallImages(ballImages);
 export const json = (body, status = 200) => Response.json(body, {
   status, headers: { 'cache-control': 'no-store' },
 });

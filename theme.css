@@ -240,3 +240,56 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
   outline: 2px solid #e8c578;
   outline-offset: 3px;
 }
+
+.round.round-tree {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 76svh;
+  padding: clamp(1rem, 3vw, 2.2rem);
+  text-align: center;
+  color: #fff1cf;
+  border-color: #ac8748;
+  background: radial-gradient(ellipse at 50% 61%, #245240 0%, #122e25 50%, #0a1a17 100%);
+}
+.round.round-tree h1 {
+  margin: .15em 0 0;
+  color: #fff1cf;
+  font-size: clamp(2rem, 6vw, 4.25rem);
+}
+.round-tree .kicker { color: #e6c591; }
+.round-tree .tree {
+  width: min(100%, 62svh, 48rem);
+  margin: .25rem auto 0;
+}
+.round-tree .pine {
+  inset: 12% 0 7%;
+  background: none;
+  clip-path: none;
+  filter: drop-shadow(0 .8rem .7rem #06150eb0);
+}
+.round-tree .pine i {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse at 47% 18%, #52947770, transparent 64%),
+    repeating-linear-gradient(155deg, transparent 0 5px, #071e152d 6px 9px),
+    linear-gradient(105deg, #123d2d, #2e7052 44%, #0f3628 84%);
+  clip-path: polygon(50% 0, 58% 24%, 65% 38%, 72% 42%, 69% 48%, 81% 65%, 88% 69%, 85% 76%, 100% 95%, 92% 92%, 84% 99%, 79% 94%, 67% 100%, 58% 96%, 50% 100%, 38% 96%, 30% 99%, 22% 94%, 14% 97%, 10% 92%, 0 95%, 15% 76%, 12% 70%, 20% 65%, 32% 48%, 28% 42%, 36% 38%, 42% 24%);
+}
+.round-tree .pine i:nth-child(1) { inset-block: 43% 0; width: 100%; }
+.round-tree .pine i:nth-child(2) { inset-block: 28% 21%; width: 78%; }
+.round-tree .pine i:nth-child(3) { inset-block: 14% 41%; width: 60%; }
+.round-tree .pine i:nth-child(4) { inset-block: 0 61%; width: 39%; }
+.round-tree .tree-star {
+  top: 2%;
+  color: #ffe5a4;
+  font-size: clamp(2rem, 7svh, 4.4rem);
+  text-shadow: 0 0 .65rem #fff1b5, 0 0 2.6rem #f3ad4e;
+}
+.round-tree .trunk { background: linear-gradient(90deg, #4b2f23, #936342, #4b2f23); }
+.round-tree .ornament { width: 12%; height: 12%; }
+.round-tree .ornament .clue-bauble { font-size: clamp(1rem, 4svh, 2rem); }
+.round-tree .tree-ball-image { width: 145%; height: 145%; }
+.round-tree .light { background: #ffe4aa; box-shadow: 0 0 .65rem #ffd392, 0 0 1.4rem #eda35e; }

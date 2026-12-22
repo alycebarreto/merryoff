@@ -1,5 +1,7 @@
 (function (global) {
   'use strict';
+  let defaultBallImages = /* DEFAULT_BALL_IMAGES */ {};
+  const ballImageFor = (s,id) => s.ballImages?.[id]?.image || defaultBallImages[id] || '';
   const players = [
     ['alyce', 'Alyce', 'Estrela do Natal', '🌟', '#f6d17a'],
     ['barbara', 'Bárbara', 'Noel dos Laços', '🎀', '#ef9f9e'],
@@ -29,7 +31,7 @@
   const missions = legacyMissions.map((mission,index) => removedMissionSlots.has(index) ? null : mission);
   const previousAwards = ['Pérola do Ano', 'Melhor Plot Twist', 'Áudio que Virava Podcast', 'GPS do Rolê', 'Patrimônio do OFF', 'Sumiu e Voltou com Novidades']
     .map((title,i) => ({ id:'a'+i, title, description:'' }));
-  const currentVersion = 8;
+  const currentVersion = 9;
   const awardCatalog = [
     ['central-inteligencia', 'Central de Inteligência', 'Sempre sabe de todas as fofocas.'],
     ['sumida', 'Sumida do Ano', 'Desaparece e volta como se nada tivesse acontecido.'],
@@ -98,7 +100,7 @@
     ...correctGuessers(s,round,answer),
     ...(Array.isArray(spoken) ? spoken.filter(id => member(id) && eligible(round,answer,id)) : []),
   ])];
-  const rounds = (s, includeGuides = true, includeWelcome = true, missionList = missions) => {
+  const rounds = (s, includeGuides = true, includeWelcome = true, missionList = missions, treeBeforeExchange = true) => {
     const slides = includeWelcome ? [{ id:'welcome', kind:'welcome', title:'Sejam bem-vindas à confra do OFF!' }] : [];
     slides.push({ id:'intro', kind:'intro', title:'Quem recebeu cada missão?' });
     const section = (id,title,text,steps,items) => {
@@ -132,15 +134,16 @@
       'Cada bola revelada vai para a árvore do OFF.',
     ],Object.keys({ ...s.identities, ...s.balls, ...s.ballImages }).flatMap(owner => {
       const ball = ballFor(s,owner);
-      const image = s.ballImages?.[owner]?.image || '';
+      const image = ballImageFor(s,owner);
       const key = ball?.key || s.ballImages?.[owner]?.key;
       return key ? [{ id:'o'+key, kind:'ornament', title:'De quem é essa bola?',
         symbol:ball?.symbol || '✶', ballColor:ball?.color || '', image, owner }] : [];
     }));
-    section('tree','A árvore do OFF','As bolas descobertas formam a árvore coletiva do grupo.',[
+    const addTree = () => section('tree','A árvore do OFF','As bolas descobertas formam a árvore coletiva do grupo.',[
       'Cada enfeite corresponde a uma pessoa do OFF.',
       'A árvore se completa conforme as bolas são reveladas.',
     ],[{ id:'tree', kind:'tree', title:'A árvore do OFF' }]);
+    if (!treeBeforeExchange) addTree();
     section('predictions','Previsões para 2027','As previsões foram enviadas antes da festa e são anônimas.',[
       'Alyce revela uma previsão por vez no encerramento da apresentação.',
       'O sistema não mostra quem escreveu cada previsão.',
@@ -150,6 +153,7 @@
       'Acertos em respostas valem os pontos indicados na brincadeira.',
       'Cada prêmio do OFF Awards vale 100 pontos para cada vencedora.',
     ],[{ id:'score', kind:'score', title:'Placar final' }]);
+    if (treeBeforeExchange) addTree();
     slides.push({ id:'sweet-exchange', kind:'sweet-exchange', title:'Chegou a hora do Amigo Doce!' });
     slides.push({ id:'mail-release', kind:'mail-release', title:'Seus recadinhos estão liberados!' });
     return slides;
@@ -165,7 +169,7 @@
     const existing = new Set(s.archive.filter(item => item.kind === 'quote').map(quoteKey));
     const additions = preparing ? deck.filter(quote => !ids.has(quote.id) && !existing.has(quoteKey(quote))) : [];
     if (!upgradeAwards && !additions.length) return s;
-    const previous = rounds(s,originalVersion >= 5,originalVersion >= 6,originalVersion < 7 ? legacyMissions : missions);
+    const previous = rounds(s,originalVersion >= 5,originalVersion >= 6,originalVersion < 7 ? legacyMissions : missions,originalVersion >= 9);
     const current = previous[s.cursor];
     if (originalVersion < 7) {
       for (const [owner,index] of Object.entries(s.assignments)) if (!missions[index]) delete s.assignments[owner];
@@ -242,7 +246,7 @@
           const ball = ballFor(s,id);
           return ball ? [{ id, color:ball.color, hobby:ball.hobby, occupation:ball.occupation, love:ball.love, clue:ball.clue, extra:ball.extra }] : [];
         }),
-        ballImages:players.map(({ id }) => ({ id, image:s.ballImages?.[id]?.image || '' })),
+        ballImages:players.map(({ id }) => ({ id, image:ballImageFor(s,id) })),
         readiness:players.map(p => {
           const mailSent = mailRecipients(s,p.id).size;
           const openCategories = categories.filter(category => !category.revealed);
@@ -328,13 +332,14 @@
         break;
       }
       case 'adminBallImage': {
-        hostOnly(); prep();
+        hostOnly();
         const owner = target(input.owner);
-        if (ballRevealed(s,owner)) fail('Esta bola já foi revelada.');
+        const key = ballKey(s,owner);
+        if (!key && s.phase !== 'prep') fail('Esta pessoa ainda não tem um slide de bola.');
         const image = input.image;
         if (typeof image !== 'string' || image.length > 76000 ||
             !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) fail('Escolha uma imagem PNG ou WebP otimizada de até 56 KB.');
-        (s.ballImages ??= {})[owner] = { key:ballKey(s,owner) || token(), image };
+        (s.ballImages ??= {})[owner] = { key:key || token(), image };
         break;
       }
       case 'adminResetParticipant': {
@@ -495,5 +500,5 @@
     }
     return {};
   }
-  global.MerryGame = { create, view, act, prepare };
+  global.MerryGame = { create, view, act, prepare, setDefaultBallImages: images => { defaultBallImages = images; } };
 })(globalThis);
