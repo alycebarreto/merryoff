@@ -31,7 +31,7 @@
   const missions = legacyMissions.map((mission,index) => removedMissionSlots.has(index) ? null : mission);
   const previousAwards = ['Pérola do Ano', 'Melhor Plot Twist', 'Áudio que Virava Podcast', 'GPS do Rolê', 'Patrimônio do OFF', 'Sumiu e Voltou com Novidades']
     .map((title,i) => ({ id:'a'+i, title, description:'' }));
-  const currentVersion = 9;
+  const currentVersion = 10;
   const awardCatalog = [
     ['central-inteligencia', 'Central de Inteligência', 'Sempre sabe de todas as fofocas.'],
     ['sumida', 'Sumida do Ano', 'Desaparece e volta como se nada tivesse acontecido.'],
@@ -100,7 +100,7 @@
     ...correctGuessers(s,round,answer),
     ...(Array.isArray(spoken) ? spoken.filter(id => member(id) && eligible(round,answer,id)) : []),
   ])];
-  const rounds = (s, includeGuides = true, includeWelcome = true, missionList = missions, treeBeforeExchange = true) => {
+  const rounds = (s, includeGuides = true, includeWelcome = true, missionList = missions, treeBeforeExchange = true, predictionsBeforeOrnaments = true) => {
     const slides = includeWelcome ? [{ id:'welcome', kind:'welcome', title:'Sejam bem-vindas à confra do OFF!' }] : [];
     slides.push({ id:'intro', kind:'intro', title:'Quem recebeu cada missão?' });
     const section = (id,title,text,steps,items) => {
@@ -128,6 +128,11 @@
       'Alyce revela quem recebeu mais votos; se houver empate, aparecem todas as vencedoras.',
       'Cada vencedora ganha 100 pontos quando a organização avança para o próximo slide.',
     ],categoriesFor(s).map(({ id,title,description }) => ({ id, kind:'award', title, text:description })));
+    const addPredictions = () => section('predictions','Previsões para 2027','As previsões foram enviadas antes da festa e são anônimas.',[
+      'Alyce revela uma previsão por vez no encerramento da apresentação.',
+      'O sistema não mostra quem escreveu cada previsão.',
+    ],[{ id:'predictions', kind:'predictions', title:'Previsões anônimas para 2027' }]);
+    if (predictionsBeforeOrnaments) addPredictions();
     section('ornaments','Bolas de Natal','Uma imagem personalizada da bola aparece sem dica textual.',[
       'Observem a imagem da bola e tentem adivinhar de quem é.',
       'Alyce revela a dona ou o dono e marca todas que acertaram.',
@@ -144,10 +149,7 @@
       'A árvore se completa conforme as bolas são reveladas.',
     ],[{ id:'tree', kind:'tree', title:'A árvore do OFF' }]);
     if (!treeBeforeExchange) addTree();
-    section('predictions','Previsões para 2027','As previsões foram enviadas antes da festa e são anônimas.',[
-      'Alyce revela uma previsão por vez no encerramento da apresentação.',
-      'O sistema não mostra quem escreveu cada previsão.',
-    ],[{ id:'predictions', kind:'predictions', title:'Previsões anônimas para 2027' }]);
+    if (!predictionsBeforeOrnaments) addPredictions();
     section('score','Placar final','Os pontos juntam missões cumpridas, palpites certos e prêmios do OFF Awards.',[
       'Missão cumprida vale 100 pontos.',
       'Acertos em respostas valem os pontos indicados na brincadeira.',
@@ -169,7 +171,7 @@
     const existing = new Set(s.archive.filter(item => item.kind === 'quote').map(quoteKey));
     const additions = preparing ? deck.filter(quote => !ids.has(quote.id) && !existing.has(quoteKey(quote))) : [];
     if (!upgradeAwards && !additions.length) return s;
-    const previous = rounds(s,originalVersion >= 5,originalVersion >= 6,originalVersion < 7 ? legacyMissions : missions,originalVersion >= 9);
+    const previous = rounds(s,originalVersion >= 5,originalVersion >= 6,originalVersion < 7 ? legacyMissions : missions,originalVersion >= 9,originalVersion >= 10);
     const current = previous[s.cursor];
     if (originalVersion < 7) {
       for (const [owner,index] of Object.entries(s.assignments)) if (!missions[index]) delete s.assignments[owner];
@@ -218,13 +220,16 @@
     const allPredictions = s.notes.filter(n => n.kind === 'prediction' && n.published).map(n => n.text);
     const predictionIndex = Math.min(s.predictionIndex || 0,allPredictions.length);
     const predictionsVisible = (s.phase === 'live' && round.kind === 'predictions') || s.phase === 'done';
+    const showcase = round.id === 'guide-tree' && (host || s.phase !== 'prep');
+    const finalTree = round.kind === 'tree' && (host || s.phase !== 'prep');
     return { ...base, index:s.cursor, total:slides.length, missionOpen, mailReleased:!!s.mailReleased || s.phase === 'done',
       current:host || (s.phase !== 'prep' && (round.kind !== 'mission' || missionOpen)) ? { ...round, result,
         ...(round.kind === 'identity' ? { revealedPerson:owner } : {}),
         ...(automatic ? { manualCorrect:result.correct.filter(id => !automatic.includes(id)) } : {}),
         pick:s.guesses[round.id]?.[id], canGuess:owner !== id } : null,
       scores:s.phase !== 'prep' || host ? scores(s) : [],
-      tree:round.kind === 'tree' && (host || s.phase !== 'prep') ? players.map(p => {
+      tree:showcase || finalTree ? players.map(p => {
+        if (showcase && !s.treeReveals?.[p.id]) return null;
         const ball = ballFor(s,p.id);
         return { ...p, symbol:ball?.symbol || '✶', ballColor:ball?.color || '', image:ballImageFor(s,p.id) };
       }) : host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
@@ -443,7 +448,16 @@
         s.cursor = 0;
         s.predictionIndex = 0;
         s.results = {};
+        s.treeReveals = {};
         break;
+      case 'revealTreeBall': {
+        hostOnly();
+        if (s.phase !== 'live' || current.id !== 'guide-tree') fail('Abra o slide de revelação das bolas.');
+        const player = players.find((_,index) => String(index+1) === input.id);
+        if (!player) fail('Escolha uma bola da árvore.');
+        (s.treeReveals ??= {})[player.id] = true;
+        break;
+      }
       case 'slide':
         hostOnly();
         const slideList = rounds(s);

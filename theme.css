@@ -324,4 +324,19 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .round-tree .ornament .clue-bauble { font-size: clamp(1rem, 4svh, 2rem); }
 .round-tree .tree-ball-image { width: 145%; height: 145%; }
 .round-tree .light { background: #ffe4aa; box-shadow: 0 0 .65rem #ffd392, 0 0 1.4rem #eda35e; }
+.tree-reveal-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: .45rem;
+  max-width: 48rem;
+  margin: .9rem auto .5rem;
+}
+.tree-reveal-controls .button,
+.tree-revealed-name {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: .4rem;
+}
+.tree-revealed-name { color: #ffdf9c; font-weight: 700; }
 .countdown-grid[hidden] { display:none; }

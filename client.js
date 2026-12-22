@@ -339,6 +339,12 @@
   }
   function stageContent(r,host) {
     if (!r) return '<p>A organização ainda vai abrir a apresentação.</p>';
+    if (r.id === 'guide-tree') {
+      const controls = host && state.phase === 'live' ? `<div class="tree-reveal-controls" role="group" aria-label="Revelar bolas da árvore">${state.tree.map((p,i) =>
+        p ? `<span class="tree-revealed-name">${e(p.name)}</span>` : button(`Revelar bola ${i+1}`,'revealTreeBall',i+1)
+      ).join('')}</div>` : '';
+      return controls+tree(true);
+    }
     if (r.kind === 'welcome') {
       const photos = state.players.map(p => `<figure class="welcome-person"><div class="welcome-photo" style="--accent:${p.color}">${portrait(p,p.name)}</div><figcaption>${e(p.name)}</figcaption></figure>`).join('');
       return `<div class="welcome-kicker">UMA NOITE PRA CELEBRAR O OFF</div><div class="welcome-gallery" aria-label="Fotos de todo o elenco">${photos}</div>${countdown()}<p class="welcome-caption">Que comece a nossa noite de Natal ✦</p>${host && state.phase === 'prep' ? button('Começar dinâmicas','start','','primary welcome-start') : ''}`;
@@ -392,7 +398,8 @@
   function stage(host) {
     const r = state.current;
     const nth = r ? `<span class="kicker">${state.index+1} / ${state.total}</span>` : '';
-    const wide = ['welcome','tree','score','sweet-exchange','mail-release'].includes(r?.kind);
+    const treeSlide = r?.kind === 'tree' || r?.id === 'guide-tree';
+    const wide = treeSlide || ['welcome','score','sweet-exchange','mail-release'].includes(r?.kind);
     const stageTop = host ? `<div class="stage-top">
       <div class="stage-controls" role="group" aria-label="Navegação dos slides">
         <button class="button stage-step" type="button" data-act="step" data-value="-1"${state.index <= 0 ? ' disabled' : ''}>
@@ -405,9 +412,9 @@
       <div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div>
       <span class="stage-loading" role="status"></span>
     </div>` : '';
-    const roundClass = r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'tree' ? ' round-tree' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
+    const roundClass = r?.kind === 'welcome' ? ' round-welcome' : treeSlide ? ' round-tree' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
     const footer = host ? `<footer class="stage-footer"><label>Ir para o slide<select id="jump">${state.admin.slides.map((s,i) => option(String(i),(i+1)+' · '+s.title,String(state.index))).join('')}</select></label></footer>` : '';
-    return `<section class="stage">${stageTop}<div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${roundClass}">${nth}<h1>${e(r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>${footer}</section>`;
+    return `<section class="stage">${stageTop}<div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${roundClass}">${nth}<h1>${e(r?.id === 'guide-tree' ? 'Revelação das bolas' : r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>${footer}</section>`;
   }
   function review() {
     const groups = [['mission','Missões secretas'],['identity','Identidade secreta'],['quote','Quem Mandou Isso?'],['award','OFF Awards'],['ornament','De quem é essa bola?']];
