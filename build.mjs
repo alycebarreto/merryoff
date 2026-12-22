@@ -29,6 +29,7 @@ if (process.argv.includes('--vercel')) {
     .replace('<script>/* REACT */</script>', '<script src="/react-shell.js"></script>')
     .replace('<script>/* CLIENT */</script>', '<script src="/client.js"></script>');
   await mkdir(url('dist/portraits/'), { recursive: true });
+  await mkdir(url('dist/balls/'), { recursive: true });
   await Promise.all([
     writeFile(url('dist/index.html'), html),
     writeFile(url('dist/style.css'), css),
@@ -37,6 +38,8 @@ if (process.argv.includes('--vercel')) {
     writeFile(url('dist/react-shell.js'), reactShell),
     writeFile(url('dist/client.js'), withPortraits(portraits.map(name => [name.slice(0, -4), `/portraits/${name}`]))),
     ...portraits.map(name => copyFile(url(`portraits/${name}`), url(`dist/portraits/${name}`))),
+    ...Object.entries(ballImages).map(([id,image]) =>
+      writeFile(url(`dist/balls/${id}.webp`), Buffer.from(image.slice('data:image/webp;base64,'.length),'base64'))),
   ]);
 } else {
   const embedded = await Promise.all(portraits.map(async name => {

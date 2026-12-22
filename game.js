@@ -224,7 +224,10 @@
         ...(automatic ? { manualCorrect:result.correct.filter(id => !automatic.includes(id)) } : {}),
         pick:s.guesses[round.id]?.[id], canGuess:owner !== id } : null,
       scores:s.phase !== 'prep' || host ? scores(s) : [],
-      tree:host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
+      tree:round.kind === 'tree' && (host || s.phase !== 'prep') ? players.map(p => {
+        const ball = ballFor(s,p.id);
+        return { ...p, symbol:ball?.symbol || '✶', ballColor:ball?.color || '', image:ballImageFor(s,p.id) };
+      }) : host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
         .map(r => ({ ...member(r.owner), symbol:r.symbol, ballColor:r.ballColor, image:r.image })) : [],
       mine:{ mission:missions[s.assignments[id]] || null, identity:s.identities[id] || null,
         identityLocked:identityRevealed(s,id), ball:ballFor(s,id), ballLocked:ballRevealed(s,id),

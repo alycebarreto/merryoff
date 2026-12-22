@@ -326,9 +326,39 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .stage-footer label { color: #d9d1bd; }
 .stage-footer select { background: #f7efdc; color: #263a2f; }
 .stage-footer { justify-content:flex-end; }
-.stage-controls { justify-content:flex-start; }
+.stage-top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  padding: .6rem;
+  border: 1px solid #647967;
+  border-radius: .75rem;
+  background: #142f25;
+  box-shadow: 0 .4rem 1rem #08171055;
+}
+.stage-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
 .stage-tools { justify-content:flex-end; }
+.stage-controls .stage-step {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  min-height: 3.3rem;
+  min-width: 8rem;
+  padding: .55rem clamp(.65rem, 2vw, 1.4rem);
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.stage-step span { font-size: 1.4em; line-height: 1; color: #ffe0a3; }
 .stage-controls .button.primary { background:#8b302c; border-color:#b45a4a; color:#fff0d2; }
+.stage-controls .stage-step:disabled { opacity: .45; cursor: default; }
+.stage-loading:empty { display: none; }
+.stage-loading { color: #ffe0a3; font-size: .9rem; }
 .guide-card { max-width:48rem; margin-top:1.1rem; padding:clamp(1rem,3vw,1.55rem); border:1px solid #c7a65b; border-left:.28rem solid #8b302c; border-radius:.55rem; background:#fff8e9; box-shadow:0 .45rem 1.3rem #60452618; }
 .guide-card .guide-lead { margin-bottom:1rem; color:#405748; font-size:clamp(1.1rem,2.4vw,1.45rem); }
 .guide-card h2 { margin-bottom:.6rem; color:#8b302c; font:700 .8rem/1.3 'Segoe UI',sans-serif; letter-spacing:.12em; text-transform:uppercase; }
@@ -406,6 +436,7 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
   .pending-list > li { grid-template-columns:1fr; }
   .stage-top { align-items:flex-start; }
   .stage-controls,.stage-tools { width:100%; }
+  .stage-controls .stage-step { min-width:0; }
   .stage-tools { justify-content:flex-start; }
 }
 @media (max-height:760px) {
@@ -731,7 +762,10 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
         ...(automatic ? { manualCorrect:result.correct.filter(id => !automatic.includes(id)) } : {}),
         pick:s.guesses[round.id]?.[id], canGuess:owner !== id } : null,
       scores:s.phase !== 'prep' || host ? scores(s) : [],
-      tree:host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
+      tree:round.kind === 'tree' && (host || s.phase !== 'prep') ? players.map(p => {
+        const ball = ballFor(s,p.id);
+        return { ...p, symbol:ball?.symbol || '✶', ballColor:ball?.color || '', image:ballImageFor(s,p.id) };
+      }) : host || s.phase !== 'prep' ? slides.filter(r => r.kind === 'ornament' && s.results[r.id])
         .map(r => ({ ...member(r.owner), symbol:r.symbol, ballColor:r.ballColor, image:r.image })) : [],
       mine:{ mission:missions[s.assignments[id]] || null, identity:s.identities[id] || null,
         identityLocked:identityRevealed(s,id), ball:ballFor(s,id), ballLocked:ballRevealed(s,id),
@@ -1475,7 +1509,18 @@ react-dom/cjs/react-dom-client.production.js:
     const r = state.current;
     const nth = r ? `<span class="kicker">${state.index+1} / ${state.total}</span>` : '';
     const wide = ['welcome','tree','score','sweet-exchange','mail-release'].includes(r?.kind);
-    const stageTop = host ? `<div class="stage-top"><div class="actions stage-controls">${button('← Anterior','step',-1)}${r?.kind !== 'mail-release' ? button('Próximo →','step',1,'primary') : ''}</div><div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div></div>` : '';
+    const stageTop = host ? `<div class="stage-top">
+      <div class="stage-controls" role="group" aria-label="Navegação dos slides">
+        <button class="button stage-step" type="button" data-act="step" data-value="-1"${state.index <= 0 ? ' disabled' : ''}>
+          <span aria-hidden="true">←</span> Anterior
+        </button>
+        <button class="button primary stage-step" type="button" data-act="step" data-value="1"${state.index >= state.total-1 ? ' disabled' : ''}>
+          Próximo <span aria-hidden="true">→</span>
+        </button>
+      </div>
+      <div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div>
+      <span class="stage-loading" role="status"></span>
+    </div>` : '';
     const roundClass = r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'tree' ? ' round-tree' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
     const footer = host ? `<footer class="stage-footer"><label>Ir para o slide<select id="jump">${state.admin.slides.map((s,i) => option(String(i),(i+1)+' · '+s.title,String(state.index))).join('')}</select></label></footer>` : '';
     return `<section class="stage">${stageTop}<div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${roundClass}">${nth}<h1>${e(r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>${footer}</section>`;
@@ -1638,10 +1683,14 @@ react-dom/cjs/react-dom-client.production.js:
     } catch (error) { notify(error.message); }
     finally { busy = false; }
   }
-  function step(delta) {
-    if (!state?.you?.host) return;
+  async function step(delta) {
+    if (!state?.you?.host || busy) return;
     const index = state.index+delta;
-    if (index >= 0 && index < state.total) send('slide',{index});
+    if (index < 0 || index >= state.total) return;
+    const status = document.querySelector('.stage-loading');
+    if (status) status.textContent = 'Carregando slide…';
+    try { await send('slide',{index}); }
+    finally { if (status) status.textContent = ''; }
   }
   document.addEventListener('submit',async event => {
     const f = event.target.closest('form[data-form]');

@@ -1,6 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createGameApi, game, json } from '../game-api.mjs';
 import quoteDeck from '../quote-deck.json' with { type:'json' };
+import ballImages from '../ball-images.json' with { type:'json' };
+
+game.setDefaultBallImages(Object.fromEntries(Object.keys(ballImages).map(id => [id,`/balls/${id}.webp`])));
 
 const endpoint = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;

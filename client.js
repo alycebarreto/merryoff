@@ -393,7 +393,18 @@
     const r = state.current;
     const nth = r ? `<span class="kicker">${state.index+1} / ${state.total}</span>` : '';
     const wide = ['welcome','tree','score','sweet-exchange','mail-release'].includes(r?.kind);
-    const stageTop = host ? `<div class="stage-top"><div class="actions stage-controls">${button('← Anterior','step',-1)}${r?.kind !== 'mail-release' ? button('Próximo →','step',1,'primary') : ''}</div><div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div></div>` : '';
+    const stageTop = host ? `<div class="stage-top">
+      <div class="stage-controls" role="group" aria-label="Navegação dos slides">
+        <button class="button stage-step" type="button" data-act="step" data-value="-1"${state.index <= 0 ? ' disabled' : ''}>
+          <span aria-hidden="true">←</span> Anterior
+        </button>
+        <button class="button primary stage-step" type="button" data-act="step" data-value="1"${state.index >= state.total-1 ? ' disabled' : ''}>
+          Próximo <span aria-hidden="true">→</span>
+        </button>
+      </div>
+      <div class="actions stage-tools">${link('organizacao','Organização')}${state.phase === 'live' && r?.kind === 'mail-release' ? button('Encerrar e abrir visão geral','finish') : ''}${button('Tela cheia','fullscreen')}</div>
+      <span class="stage-loading" role="status"></span>
+    </div>` : '';
     const roundClass = r?.kind === 'welcome' ? ' round-welcome' : r?.kind === 'tree' ? ' round-tree' : r?.kind === 'score' ? ' round-score' : ['sweet-exchange','mail-release'].includes(r?.kind) ? ' round-mail-release' : '';
     const footer = host ? `<footer class="stage-footer"><label>Ir para o slide<select id="jump">${state.admin.slides.map((s,i) => option(String(i),(i+1)+' · '+s.title,String(state.index))).join('')}</select></label></footer>` : '';
     return `<section class="stage">${stageTop}<div class="stage-grid${wide ? ' stage-grid-welcome' : ''}"><section class="round${roundClass}">${nth}<h1>${e(r?.title || 'A apresentação')}</h1>${stageContent(r,host)}</section>${wide ? '' : panel('Placar',score())}</div>${footer}</section>`;
@@ -556,10 +567,14 @@
     } catch (error) { notify(error.message); }
     finally { busy = false; }
   }
-  function step(delta) {
-    if (!state?.you?.host) return;
+  async function step(delta) {
+    if (!state?.you?.host || busy) return;
     const index = state.index+delta;
-    if (index >= 0 && index < state.total) send('slide',{index});
+    if (index < 0 || index >= state.total) return;
+    const status = document.querySelector('.stage-loading');
+    if (status) status.textContent = 'Carregando slide…';
+    try { await send('slide',{index}); }
+    finally { if (status) status.textContent = ''; }
   }
   document.addEventListener('submit',async event => {
     const f = event.target.closest('form[data-form]');
