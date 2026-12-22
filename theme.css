@@ -220,3 +220,5 @@ main { max-width: 1500px; padding-top: clamp(1.35rem,4vw,3.3rem); }
 .night-finale > p:not(.night-finale-kicker) { max-width:42rem; margin:.65rem auto; color:#435b4b; font-size:clamp(1.05rem,2.5vw,1.45rem); line-height:1.5; }
 .night-finale .button { margin-top:1rem; }
 .mail-profile-callout { margin:1rem 0; border:1px solid #c9ae6b; background:linear-gradient(120deg,#f7edcf,#fff7e5); }
+
+.countdown-grid[hidden] { display:none; }
